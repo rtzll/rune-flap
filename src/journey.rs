@@ -7,7 +7,14 @@ use crate::{
     pages,
 };
 
-pub const LENGTH: f64 = 44.;
+pub const LENGTH: f64 = 22.;
+const BOARDING: f64 = 4.7;
+const TAKEOFF: f64 = 5.9;
+const ROLL: f64 = 7.3;
+const CLOCK: f64 = 10.;
+const SKYLINE: f64 = 13.4;
+const DUSK: f64 = 16.;
+const ARRIVAL: f64 = 18.5;
 pub const WIDE: [f32; 4] = [1., 16., 4., 1.];
 
 #[derive(Default)]
@@ -34,9 +41,10 @@ impl Journey {
         let t = self.elapsed;
         let target = scene(t);
         if target != *shown {
-            // The plane and the illustrated scenes have two-sided, painted drums.
-            board.short_decks(false, (18.0..37.0).contains(&t));
-            board.turn_to(&target, !(18.0..22.0).contains(&t));
+            // Once boarding begins, cut directly between painted scenes.
+            // Only the moving plane needs synchronous changes across columns.
+            board.short_decks(false, t >= BOARDING);
+            board.turn_to(&target, !(ROLL..CLOCK).contains(&t));
             *shown = target;
         }
         board.step(dt as f32)
@@ -48,48 +56,62 @@ impl Journey {
             let x = ((t - start) / (end - start)).clamp(0., 1.) as f32;
             x * x * (3. - 2. * x)
         };
-        // Follow JL 044 to the gate. Interpolate the field of view to keep
-        // the adjacent flaps in frame even at the edge of the board.
-        let gate = ease(4.3, 7.3) - ease(12.1, 14.2);
-        let arrival = ease(37.4, 43.);
-        let moon = ease(26.4, 30.5) - ease(30.5, 33.);
-        let light = 1. - 0.42 * moon;
+        // A short push towards the destination as the other flights clear.
+        let focus = ease(3.2, 5.6) - ease(TAKEOFF, ROLL);
+        let arrival = ease(ARRIVAL, 21.4);
+        let twilight = ease(15., 17.) - ease(ARRIVAL, 19.5);
         [
-            1. / (1. - 0.866 * gate - 0.17 * arrival - 0.29 * moon),
-            16. + 13.72 * gate + 2.2 * moon,
-            4. - 1.5 * gate - 0.42 * moon,
-            light,
+            1. / (1. - 0.53 * focus - 0.14 * arrival),
+            16. + focus,
+            4. - 1.5 * focus,
+            1. - 0.28 * twilight,
         ]
     }
 }
 
 fn scene(t: f64) -> Sheet {
     let mut sheet = Sheet::new();
-    if t < 0.4 {
+    if t < 0.2 {
         return sheet;
     }
-    if t < 14.3 {
-        sheet = departures(0, 0.);
-        sheet.text("C14", 29, 1, Ink::White);
-        sheet.text(&sheet.row(2), 0, 2, Ink::Yellow);
-        if t >= 7.6 {
-            sheet.text("A", 29, 2, Ink::Yellow);
+    if t < TAKEOFF {
+        if t < BOARDING {
+            sheet = departures(0, 0.);
+            sheet.text("A12", 29, 1, Ink::White);
+            sheet.text(&sheet.row(2), 0, 2, Ink::Yellow);
+        } else {
+            // Keep the six destination flaps in place as the timetable falls away.
+            sheet.text("BERLIN", 14, 2, Ink::Yellow);
         }
-    } else if t < 22. {
+    } else if t < CLOCK {
         let plane = pages::picture(5);
-        let flight = ((t - 18.6) / 3.2).clamp(0., 1.);
+        let flight = ((t - ROLL) / (CLOCK - ROLL - 0.2)).clamp(0., 1.);
         let shift = (26. * flight * flight) as usize;
         for row in 0..ROWS {
             for col in 0..COLUMNS {
                 sheet.set(col + shift, row, plane.get(col, row));
             }
         }
-    } else if t < 27. {
-        sheet = pages::digits(if t < 25. { "2359" } else { "0000" }, "JL 044", "TOKYO");
-    } else if t < 32. {
-        sheet = pages::picture(6);
-    } else if t < 37. {
-        sheet = pages::picture(4);
+    } else if t < SKYLINE {
+        sheet = pages::digits(if t < 12. { "2139" } else { "2140" }, "BA 986", "BERLIN");
+    } else if t < DUSK {
+        sheet = pages::picture(0);
+    } else if t < ARRIVAL {
+        // The same Fernsehturm silhouette after sunset, with its beacon lit.
+        pages::paint(
+            &mut sheet,
+            &[
+                ".....W.................R........",
+                "..............W.................",
+                "BBBWBBBBBBBBBBBBBBBBBB...BBBBWBB",
+                "BBBBBBBBBBBBBBBBBBBBBB...BBBBBBB",
+                "VVVVVVVVVVVVVVVVVVVVVVV.VVVVVVVV",
+                "VVVVVVVVVVVVVVVVVV..VVV.VVVVV.VV",
+                "RR.RRRRRRRRRRRRRRR..R.....RRR.RR",
+                "..Y.....Y...Y.....Y...Y.Y...Y...",
+            ],
+            0,
+        );
     } else {
         pages::paint(
             &mut sheet,
@@ -99,7 +121,7 @@ fn scene(t: f64) -> Sheet {
             12,
         );
         sheet.text("WELCOME TO", 8, 6, Ink::White);
-        sheet.text("TOKYO", 19, 6, Ink::Yellow);
+        sheet.text("BERLIN", 19, 6, Ink::Yellow);
     }
     sheet
 }
@@ -108,12 +130,17 @@ fn scene(t: f64) -> Sheet {
 mod tests {
     use super::*;
     #[test]
-    fn only_the_gate_changes_before_takeoff() {
-        let before = scene(7.);
-        let mut after = scene(12.);
-        assert!(after.row(2).ends_with("A12"));
-        after.text("B", 29, 2, Ink::Yellow);
-        assert_eq!(before, after);
+    fn boarding_isolates_the_same_flight_that_lands_in_berlin() {
+        let board = scene(4.);
+        let boarding = scene(5.5);
+        assert!(board.row(2).contains("BA 986  BERLIN"));
+        assert_eq!(boarding.row(2).trim(), "BERLIN");
+        for col in 14..20 {
+            assert_eq!(board.get(col, 2), boarding.get(col, 2));
+        }
+        assert!(boarding.row(1).trim().is_empty());
+        assert!(scene(CLOCK).row(7).contains("BERLIN"));
+        assert_eq!(scene(SKYLINE), pages::picture(0));
     }
 
     #[test]
@@ -125,7 +152,7 @@ mod tests {
             story.advance(1. / 60., &mut board, &mut shown);
         }
         assert!(story.finished() && board.is_still());
-        assert_eq!(shown.row(6).trim(), "WELCOME TO TOKYO");
+        assert_eq!(shown.row(6).trim(), "WELCOME TO BERLIN");
         let mut paused = Journey {
             paused: true,
             ..Default::default()

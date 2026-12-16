@@ -165,7 +165,7 @@ fn header(state: &State, u: f32, width: f32) -> El {
         Page::Text if state.brush.is_some() => ("Paint", "Drag across the board"),
         Page::Text => ("Write", "Type or paste"),
         Page::Pictures => (crate::pages::NAMES[state.picture], "← →  Browse"),
-        Page::Journey => ("The Journey", "London to Tokyo"),
+        Page::Journey => ("The Journey", "London to Berlin"),
         Page::Music => ("Sequencer", "Drag to draw beats"),
         Page::Weather => (state.weather.city(), "← →  Sample weather"),
     };

@@ -16,7 +16,7 @@ pub const TERMINALS: [Terminal; 3] = [
         label: "GATE",
         routes: [
             ("BA 117", "NEW YORK", "A12"),
-            ("JL 044", "TOKYO", "B12"),
+            ("BA 986", "BERLIN", "B12"),
             ("AF 011", "PARIS", "C21"),
             ("SQ 321", "SINGAPORE", "A04"),
             ("EK 002", "DUBAI", "B16"),
@@ -91,8 +91,8 @@ mod tests {
     #[test]
     fn schedules_roll_and_wrap() {
         let board = departures(0, 0.);
-        assert_eq!(board.row(2), "18:50 JL 044  TOKYO          B12");
-        assert!(departures(0, 240.).row(1).contains("TOKYO"));
+        assert_eq!(board.row(2), "18:50 BA 986  BERLIN         B12");
+        assert!(departures(0, 240.).row(1).contains("BERLIN"));
         assert!(
             departures(1, 318. * 60.)
                 .row(0)
