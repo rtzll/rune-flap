@@ -57,3 +57,19 @@ python3 -m http.server 4187 --bind 127.0.0.1 --directory target/site
 Open [localhost](http://127.0.0.1:4187). Serve the complete output directory, including the snippets and fonts, over localhost or HTTPS. Serve `flap_bg.wasm.gz` as a regular gzip archive. The browser decompresses it and compiles the module as it streams in. The experimental browser target requires WebGPU for the custom shader. The site offers the film on unsupported devices. The interactive module is about 9 MB compressed. For a small screen, use landscape orientation.
 
 Rust owns the board, view, input, click synthesis and timing. The page mounts a Rune canvas. A Web Audio adapter schedules the generated click bank after the first Sound or Play gesture. The browser starts muted on every load. Preferences stay in local storage.
+
+## Cloudflare deployment
+
+The [Workers Static Assets configuration](../wrangler.jsonc) publishes only `target/site`. The app and film run without a server-side handler. Deploy manually after rebuilding the site.
+
+Install Wrangler once with `npm install --prefix target/deploy-tools --no-save wrangler@4.168.0`. Use `target/deploy-tools/node_modules/.bin/wrangler whoami` to check the account.
+
+For the first release, copy `wrangler.jsonc` to `wrangler.local.jsonc`. Set the Worker name and add a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) to the private copy. Keep the local file in sync when changing the shared settings. Git ignores the local file.
+
+```sh
+./scripts/web.sh
+target/deploy-tools/node_modules/.bin/wrangler deploy --config wrangler.local.jsonc --dry-run
+target/deploy-tools/node_modules/.bin/wrangler deploy --config wrangler.local.jsonc --strict
+```
+
+Open the deployed URL over HTTPS. Check that the board flips, the Demo tab starts the Berlin flight and Watch film opens the video.

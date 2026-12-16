@@ -1,2 +1,6 @@
 /target/
 .DS_Store
+/.wrangler/
+/wrangler.local.jsonc
+/.dev.vars*
+/.env*
