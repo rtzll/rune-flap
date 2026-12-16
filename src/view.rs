@@ -11,12 +11,12 @@ use crate::app::{Page, State};
 use crate::board::{COLUMNS, ROWS};
 use crate::deck::{self, COLORS, Ink, Leaf};
 
-pub const SIZE: (f32, f32) = (1240.0, 590.0);
+pub const SIZE: (f32, f32) = (1240.0, 632.0);
 /// Window points around the modules at the default size.
 const SIDE: f32 = 28.0;
 const HEADER: f32 = 54.0;
 const TOP: f32 = 66.0;
-const BOTTOM: f32 = 26.0;
+const BOTTOM: f32 = 68.0;
 
 /// The lettering is set once, large, in a grid the shader cuts into leaves.
 const SHEET_COLUMNS: usize = 16;
@@ -107,6 +107,7 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
         .child(board)
         .child(touch_area(at, width, height))
         .child(header(state, at.unit, width))
+        .child(controls(state, at.unit, width, height))
 }
 
 /// Every printed character once, white on nothing. Only the shader sees it.
@@ -134,7 +135,7 @@ fn touch_area(at: Layout, width: f32, height: f32) -> El {
     let top = HEADER * at.unit;
     el().key("touch")
         .absolute(0.0, top)
-        .size(width, height - top)
+        .size(width, height - top - BOTTOM * at.unit)
         .on_drag(move |s: &mut State, drag, _| {
             if let Some(cell) = at.cell(drag.x, drag.y + top)
                 && drag.phase != Phase::Up
@@ -147,10 +148,11 @@ fn touch_area(at: Layout, width: f32, height: f32) -> El {
 fn header(state: &State, u: f32, width: f32) -> El {
     let (title, hint) = match state.page {
         Page::Trains => (state.terminal(), "← →  Sample schedule"),
-        Page::Clock => ("Local time", ""),
+        Page::Clock => (state.clocks.name(), ""),
         Page::Text if state.brush.is_some() => ("Paint", "Drag across the board"),
         Page::Text => ("Write", "Type or paste"),
-        Page::Pictures => ("Gallery", "← →  Browse"),
+        Page::Pictures => (crate::pages::NAMES[state.picture], "← →  Browse"),
+        Page::Weather => (state.weather.city(), "← →  Sample weather"),
     };
     let title = row()
         .key("title")
@@ -170,7 +172,7 @@ fn header(state: &State, u: f32, width: f32) -> El {
                 .font(TextStyle::new(12.5 * u, 450.0))
                 .color(Color::srgb(0xa3a39f)),
         );
-    let mut bar = row()
+    let bar = row()
         .key("header")
         .absolute(0.0, 0.0)
         .size(width, HEADER * u)
@@ -181,9 +183,6 @@ fn header(state: &State, u: f32, width: f32) -> El {
         .items_center()
         .window_drag()
         .child(title);
-    if state.page == Page::Text {
-        bar = bar.child(palette(state.brush, u));
-    }
     let pages = Page::ALL.map(|page| {
         button(page.name(), u, state.page == page)
             .role("tab")
@@ -199,9 +198,7 @@ fn header(state: &State, u: f32, width: f32) -> El {
 
 /// The painted leaves and a blank one to wipe with.
 fn palette(brush: Option<Leaf>, u: f32) -> El {
-    let paints = [
-        0xe9e6dc, 0xc8261b, 0xe4761b, 0xf0bd1e, 0x3f9a45, 0x2a62b8, 0x7b479b, 0x0c0c0d,
-    ];
+    let paints = crate::pages::PAINTS;
     let names = [
         "White", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Erase",
     ];
@@ -246,4 +243,110 @@ fn button(label: &'static str, u: f32, on: bool) -> El {
                 .font(TextStyle::new(12.5 * u, 600.0))
                 .color(Color::srgb(ink)),
         )
+}
+/// Keep the moving flaps clear. Each mode gets one strip of contextual controls.
+fn controls(state: &State, u: f32, width: f32, height: f32) -> El {
+    let strip = row()
+        .key("controls")
+        .absolute(0., height - BOTTOM * u)
+        .size(width, BOTTOM * u)
+        .center()
+        .gap(9. * u);
+    let prev = || button("←", u, false).on_press(|s: &mut State| s.browse(-1));
+    let next = || button("→", u, false).on_press(|s: &mut State| s.browse(1));
+    match state.page {
+        Page::Trains => strip.children(crate::departures::TERMINALS.iter().enumerate().map(
+            |(i, t)| {
+                button(t.name, u, t.name == state.terminal())
+                    .on_press(move |s: &mut State| s.select_terminal(i))
+            },
+        )),
+        Page::Clock => {
+            let clock = &state.clocks;
+            let mut strip = strip
+                .children(crate::clocks::ZONES.iter().enumerate().map(|(i, z)| {
+                    button(z.0, u, i == clock.index)
+                        .on_press(move |s: &mut State| s.clocks.index = i)
+                }))
+                .child(
+                    button("Countdown", u, clock.is_timer())
+                        .on_press(|s: &mut State| s.clocks.index = crate::clocks::ZONES.len()),
+                );
+            if clock.is_timer() {
+                strip = strip
+                    .child(
+                        button("-1 min", u, false)
+                            .on_press(|s: &mut State| s.clocks.timer.reset(-1)),
+                    )
+                    .child(
+                        button(
+                            if clock.timer.running() {
+                                "Pause"
+                            } else {
+                                "Start"
+                            },
+                            u,
+                            false,
+                        )
+                        .on_press(State::toggle_timer),
+                    )
+                    .child(
+                        button("Reset", u, false).on_press(|s: &mut State| s.clocks.timer.reset(0)),
+                    )
+                    .child(
+                        button("+1 min", u, false)
+                            .on_press(|s: &mut State| s.clocks.timer.reset(1)),
+                    );
+            }
+            strip
+        }
+        Page::Text => strip
+            .child(palette(state.brush, u))
+            .child(
+                button("Type", u, state.brush.is_none()).on_press(|s: &mut State| s.brush = None),
+            )
+            .child(button("Center", u, false).on_press(State::center))
+            .child(button("Clear", u, false).on_press(State::clear)),
+        Page::Pictures => strip
+            .child(prev())
+            .children(crate::pages::NAMES.iter().enumerate().map(|(i, &name)| {
+                el().key(name)
+                    .role("button")
+                    .label(name)
+                    .focusable(true)
+                    .size(95. * u, 36. * u)
+                    .radius(4. * u)
+                    .border(
+                        2. * u,
+                        Color::srgb(if state.picture == i {
+                            0xf0c030
+                        } else {
+                            0x3c3e40
+                        }),
+                    )
+                    .center()
+                    .child(
+                        el().size(86. * u, 27. * u)
+                            .pixels(&state.previews[i])
+                            .image_filter(rune::ImageFilter::Nearest),
+                    )
+                    .on_press(move |s: &mut State| s.select_picture(i))
+            }))
+            .child(next())
+            .child(
+                button("Slideshow", u, state.slideshow)
+                    .on_press(|s: &mut State| s.toggle_slideshow()),
+            ),
+        Page::Weather => strip
+            .child(prev())
+            .child(
+                button("°C", u, !state.weather.fahrenheit)
+                    .on_press(|s: &mut State| s.weather.fahrenheit = false),
+            )
+            .child(
+                button("°F", u, state.weather.fahrenheit)
+                    .on_press(|s: &mut State| s.weather.fahrenheit = true),
+            )
+            .child(next()),
+    }
 }

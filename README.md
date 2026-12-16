@@ -14,11 +14,12 @@ open target/Fallblatt.app
 ## Explore
 
 - **Departures** shows fictional flights from London and Tokyo and trains from Berlin. Use the left and right arrows to switch. Each timetable starts at 18:42 and runs on a simulated clock.
-- **Clock** shows the local time in giant digits.
+- **Clock** shows local time or six world cities in giant digits. Choose Countdown for a timer from 1 to 99 minutes.
 - **Playground** lets you type, paste or drag a brush across the board. Escape puts the brush down. Use ⌘E to center and ⌘K to clear.
-- **Gallery** rotates through pixel art. Use the left and right arrows to browse.
+- **Gallery** rotates through seven pieces of pixel art. Select a thumbnail or use the arrow keys. Click Slideshow to pause.
+- **Weather** shows fictional weather postcards. Switch cities with the arrows and choose Celsius or Fahrenheit.
 
-Switch pages with ⌘1 through ⌘4. Toggle sound with ⌘T. The app remembers your page, departure board and artwork locally. All examples run offline.
+Switch pages with ⌘1 through ⌘5. Toggle sound with ⌘T. The app remembers your page, departure board and artwork locally. All examples run offline.
 
 ## How it works
 

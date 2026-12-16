@@ -1,7 +1,6 @@
 //! Large digits and pixel art for the mechanical display.
 use crate::board::{ROWS, Sheet};
 use crate::deck::{Ink, Leaf};
-use chrono::{DateTime, Local};
 
 const DIGITS: [[&str; 7]; 10] = [
     [
@@ -37,12 +36,12 @@ const DIGITS: [[&str; 7]; 10] = [
 ];
 
 /// The time in digits seven leaves tall, with the date and the seconds underneath.
-pub fn clock(now: DateTime<Local>) -> Sheet {
+pub fn digits(time: &str, date: &str, seconds: &str) -> Sheet {
     const LEFT: usize = 3;
     const RIGHT: usize = 29;
     let mut sheet = Sheet::new();
     let white = Leaf::new('⬜', Ink::White);
-    let time = now.format("%H%M").to_string();
+
     for (digit, column) in time.bytes().zip([LEFT, 9, 18, 24]) {
         for (row, line) in DIGITS[usize::from(digit - b'0')].iter().enumerate() {
             for (i, _) in line.bytes().enumerate().filter(|(_, b)| *b == b'#') {
@@ -55,13 +54,22 @@ pub fn clock(now: DateTime<Local>) -> Sheet {
         sheet.set(15, row, amber);
         sheet.set(16, row, amber);
     }
-    let date = now.format("%a %d %b").to_string().to_uppercase();
-    sheet.text(&date, LEFT, ROWS - 1, Ink::White);
-    sheet.text_right(&now.format("%S").to_string(), RIGHT, ROWS - 1, Ink::Yellow);
+
+    sheet.text(date, LEFT, ROWS - 1, Ink::White);
+    sheet.text_right(seconds, RIGHT, ROWS - 1, Ink::Yellow);
     sheet
 }
 
-pub const PICTURE_COUNT: usize = 4;
+pub const NAMES: [&str; 7] = [
+    "Berlin sunset",
+    "Rainbow",
+    "Hearts",
+    "Waves",
+    "Mount Fuji",
+    "Red-eye",
+    "Night sky",
+];
+pub const PICTURE_COUNT: usize = NAMES.len();
 /// Pictures in painted leaves: white, red, orange, yellow, green, blue, violet and blank.
 const PICTURES: [[&str; ROWS]; PICTURE_COUNT] = [
     // The television tower at sunset.
@@ -108,11 +116,45 @@ const PICTURES: [[&str; ROWS]; PICTURE_COUNT] = [
         "GGBBVVBBGGYYOORROOYYGGBBVVBBGGYY",
         "GBBVVBBGGYYOORROOYYGGBBVVBBGGYYO",
     ],
+    [
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBBBBBBBBRRRBBBBBBB",
+        "VVVVVVVVVVVVVWWWVVVVVRRRRRVVVVVV",
+        "OOOOOOOOOOOOWWWWWOOOOORRROOOOOOO",
+        "YYYYYYYYYYVVWVWVWVVYYYYYYYYYYYYY",
+        "GGGGGGGGVVVVVVVVVVVVVGGGGGGGGGGG",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBVVVVVVVVVVBBBBBBBBBBBB",
+    ],
+    [
+        ".............WW.................",
+        "..............WW................",
+        ".......WW......WWW..............",
+        "........WWWWWWWWWWWWWWWW........",
+        ".........WWWWWWWWWWWWWWWW.......",
+        "...............WWW..............",
+        "..............WW................",
+        ".............WW.................",
+    ],
+    [
+        ".....W.................WW.......",
+        "..............W.......WW........",
+        "..W...................WW....W...",
+        ".........W..........W..WWW......",
+        ".................W..............",
+        "...V..VVV.....V..VVV.VVVVV..VV..",
+        "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    ],
 ];
 
 pub fn picture(index: usize) -> Sheet {
     let mut sheet = Sheet::new();
-    for (row, line) in PICTURES[index % PICTURE_COUNT].iter().enumerate() {
+    paint(&mut sheet, &PICTURES[index % PICTURE_COUNT], 0);
+    sheet
+}
+pub fn paint(sheet: &mut Sheet, image: &[&str; ROWS], left: usize) {
+    for (row, line) in image.iter().enumerate() {
         for (column, paint) in line.chars().enumerate() {
             let leaf = match paint {
                 'W' => '⬜',
@@ -124,27 +166,31 @@ pub fn picture(index: usize) -> Sheet {
                 'V' => '🟪',
                 _ => ' ',
             };
-            sheet.set(column, row, Leaf::new(leaf, Ink::White));
+            sheet.set(left + column, row, Leaf::new(leaf, Ink::White));
         }
     }
-    sheet
+}
+
+pub const PAINTS: [u32; 8] = [
+    0xe9e6dc, 0xc8261b, 0xe4761b, 0xf0bd1e, 0x3f9a45, 0x2a62b8, 0x7b479b, 0x0c0c0d,
+];
+pub fn preview(i: usize) -> rune::Pixels {
+    let pixels = rune::Pixels::new();
+    let mut rgba = Vec::new();
+    for c in PICTURES[i].iter().flat_map(|line| line.chars()) {
+        let color = PAINTS["WROYGBV".find(c).unwrap_or(7)];
+        rgba.extend_from_slice(&(color << 8 | 255).to_be_bytes());
+    }
+    pixels.set(crate::board::COLUMNS as u32, ROWS as u32, rgba);
+    pixels
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
-
     use super::*;
-
-    fn at(hour: u32, minute: u32) -> DateTime<Local> {
-        Local
-            .with_ymd_and_hms(2026, 12, 16, hour, minute, 5)
-            .unwrap()
-    }
-
     #[test]
-    fn the_clock_shows_date_and_seconds() {
-        let sheet = clock(at(21, 7));
+    fn large_digits_fit() {
+        let sheet = digits("2107", "WED 16 DEC", "05");
         assert_eq!(sheet.row(7).trim_end(), "   WED 16 DEC              05");
         assert_eq!(sheet.get(3, 0).char(), '⬜');
         assert_eq!(sheet.get(9, 0).char(), ' ');

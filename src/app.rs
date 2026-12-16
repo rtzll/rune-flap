@@ -23,10 +23,17 @@ pub enum Page {
     Clock,
     Text,
     Pictures,
+    Weather,
 }
 
 impl Page {
-    pub const ALL: [Self; 4] = [Self::Trains, Self::Clock, Self::Text, Self::Pictures];
+    pub const ALL: [Self; 5] = [
+        Self::Trains,
+        Self::Clock,
+        Self::Text,
+        Self::Pictures,
+        Self::Weather,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -34,6 +41,7 @@ impl Page {
             Self::Clock => "Clock",
             Self::Text => "Playground",
             Self::Pictures => "Gallery",
+            Self::Weather => "Weather",
         }
     }
 }
@@ -50,7 +58,11 @@ pub struct State {
 
     clatter: Clatter,
     station: usize,
-    picture: usize,
+    pub picture: usize,
+    pub slideshow: bool,
+    pub previews: [rune::Pixels; pages::PICTURE_COUNT],
+    pub weather: crate::weather::Forecast,
+    pub clocks: crate::clocks::Clock,
 
     clock: f64,
     next_picture: f64,
@@ -91,6 +103,10 @@ impl State {
             clatter: Clatter::new(),
             station: station % TERMINALS.len(),
             picture: 0,
+            slideshow: true,
+            previews: std::array::from_fn(pages::preview),
+            weather: Default::default(),
+            clocks: Default::default(),
             clock: 0.0,
             next_picture: PICTURE_SECONDS,
             shown: Sheet::new(),
@@ -132,16 +148,27 @@ impl State {
     pub fn browse(&mut self, step: isize) {
         let wrap = |i: usize, n: usize| (i as isize + step).rem_euclid(n as isize) as usize;
         match self.page {
-            Page::Trains => {
-                self.station = wrap(self.station, TERMINALS.len());
-                let _ = self.prefs.set("station", &self.station);
-            }
-            Page::Pictures => {
-                self.picture = wrap(self.picture, pages::PICTURE_COUNT);
-                self.next_picture = self.clock + PICTURE_SECONDS;
-            }
-            Page::Clock | Page::Text => {}
+            Page::Trains => self.select_terminal(wrap(self.station, TERMINALS.len())),
+            Page::Pictures => self.select_picture(wrap(self.picture, pages::PICTURE_COUNT)),
+            Page::Weather => self.weather.browse(step),
+            Page::Clock => self.clocks.browse(step),
+            Page::Text => {}
         }
+    }
+    pub fn select_terminal(&mut self, i: usize) {
+        self.station = i;
+        let _ = self.prefs.set("station", &i);
+    }
+    pub fn select_picture(&mut self, i: usize) {
+        self.picture = i;
+        self.next_picture = self.clock + PICTURE_SECONDS;
+    }
+    pub fn toggle_slideshow(&mut self) {
+        self.slideshow = !self.slideshow;
+        self.next_picture = self.clock + PICTURE_SECONDS;
+    }
+    pub fn toggle_timer(&mut self) {
+        self.clocks.timer.toggle(self.clock)
     }
 
     pub fn pick_brush(&mut self, leaf: Leaf) {
@@ -227,6 +254,7 @@ impl State {
         let sheet = self.compose();
         let changed = sheet != self.shown;
         if changed {
+            self.board.clock_pixels(self.page == Page::Clock);
             self.board.turn_to(&sheet, self.page != Page::Text);
             self.shown = sheet;
         }
@@ -248,7 +276,13 @@ impl State {
         let quiet = self.clatter.rest(self.clock);
         // The clock changes on the second.
         let ms = u64::from(self.now().timestamp_subsec_millis() % 1000);
-        let second = Duration::from_millis(1002 - ms);
+        let second =
+            if self.page == Page::Clock && self.clocks.timer.running() && self.clocks.is_timer() {
+                let part = self.clocks.timer.remaining(self.clock).fract();
+                Duration::from_secs_f64(if part == 0. { 1.0 } else { part } + 0.002)
+            } else {
+                Duration::from_millis(1002 - ms)
+            };
         match quiet {
             Some(left) => second.min(Duration::from_secs_f64(left + 0.01)),
             None => second,
@@ -256,7 +290,8 @@ impl State {
     }
 
     fn receive(&mut self) {
-        if self.page == Page::Pictures && self.clock >= self.next_picture {
+        self.clocks.timer.update(self.clock);
+        if self.page == Page::Pictures && self.slideshow && self.clock >= self.next_picture {
             self.browse(1);
         }
     }
@@ -268,7 +303,8 @@ impl State {
         }
         match self.page {
             Page::Trains => departures(self.station, self.clock),
-            Page::Clock => pages::clock(now),
+            Page::Clock => self.clocks.sheet(now, self.clock),
+            Page::Weather => self.weather.sheet(),
             Page::Text => self.editor.sheet.clone(),
             Page::Pictures => pages::picture(self.picture),
         }

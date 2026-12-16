@@ -11,6 +11,7 @@ publish = false
 rune = { git = "https://github.com/anomalyco/rune", rev = "00745375edc27501316fb44d4e6aa7cffdb6126b" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1", features = ["derive"] }
+chrono-tz = { version = "0.10", default-features = false }
 
 [profile.dev]
 debug = 0

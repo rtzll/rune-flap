@@ -68,6 +68,7 @@ struct Module {
     from: Leaf,
     to: Leaf,
     target: Leaf,
+    binary: bool,
     motion: Motion,
     /// Seconds until a module at rest starts to turn.
     wait: f32,
@@ -147,7 +148,16 @@ impl Module {
 
     fn release(&mut self) {
         self.from = self.to;
-        self.to = self.from.next(self.target);
+        // Large clock pixels have a two-leaf black/white drum. Waiting for the
+        // alphabet here would make a seconds display fall several ticks behind.
+        self.to = if self.binary
+            && matches!(self.from.char(), ' ' | '⬜')
+            && matches!(self.target.char(), ' ' | '⬜')
+        {
+            self.target
+        } else {
+            self.from.next(self.target)
+        };
         self.motion = Motion::Fall(0.0);
     }
 }
@@ -165,6 +175,7 @@ impl Board {
                 from: Leaf::BLANK,
                 to: Leaf::BLANK,
                 target: Leaf::BLANK,
+                binary: false,
                 motion: Motion::Rest,
                 wait: 0.0,
                 speed: 0.94 + 0.12 * scatter(i),
@@ -177,6 +188,12 @@ impl Board {
         };
         board.upload();
         board
+    }
+
+    pub fn clock_pixels(&mut self, enabled: bool) {
+        for m in &mut self.modules[..COLUMNS * (ROWS - 1)] {
+            m.binary = enabled;
+        }
     }
 
     /// Sends every module towards the sheet. With `ripple` they start from left to right instead
@@ -270,6 +287,20 @@ mod tests {
             }
         }
         panic!("the board never comes to rest");
+    }
+
+    #[test]
+    fn clock_pixels_settle_before_the_next_tick() {
+        let mut board = Board::new();
+        board.clock_pixels(true);
+        for c in ['⬜', ' ', '⬜'] {
+            let mut s = Sheet::new();
+            s.set(0, 0, Leaf::new(c, Ink::White));
+            board.turn_to(&s, true);
+            let (frames, hits) = run(&mut board);
+            assert!(frames < 20);
+            assert_eq!(hits.len(), 1);
+        }
     }
 
     #[test]

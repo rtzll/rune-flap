@@ -4,11 +4,13 @@
 
 mod app;
 mod board;
+mod clocks;
 mod deck;
 mod departures;
 mod editor;
 mod pages;
 mod sound;
+mod weather;
 
 mod view;
 
@@ -27,6 +29,7 @@ fn main() {
         scenes: &[
             ("clock", |s: &mut State| s.open(Page::Clock)),
             ("text", |s: &mut State| s.open(Page::Text)),
+            ("weather", |s: &mut State| s.open(Page::Weather)),
             ("gallery", |s: &mut State| s.open(Page::Pictures)),
         ],
 
@@ -47,6 +50,7 @@ fn main() {
         .menu_item(item("Clock", "cmd+2", |s, _| s.open(Page::Clock)))
         .menu_item(item("Playground", "cmd+3", |s, _| s.open(Page::Text)))
         .menu_item(item("Gallery", "cmd+4", |s, _| s.open(Page::Pictures)))
+        .menu_item(item("Weather", "cmd+5", |s, _| s.open(Page::Weather)))
         .menu_item(item("Center text", "cmd+e", |s, _| s.center()))
         .menu_item(item("Clear text", "cmd+k", |s, _| s.clear()))
         .menu_item(item("Toggle sound", "cmd+t", |s, _| s.toggle_sound()))
