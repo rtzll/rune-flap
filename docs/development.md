@@ -60,7 +60,19 @@ Rust owns the board, view, input, click synthesis and timing. The page mounts a 
 
 ## Cloudflare deployment
 
-The [Workers Static Assets configuration](../wrangler.jsonc) publishes only `target/site`. The app and film run without a server-side handler. Deploy manually after rebuilding the site.
+Cloudflare [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) watches `main` through its GitHub integration. Every push to that branch runs the production build. Branch previews are disabled.
+
+The Worker uses these settings in Cloudflare.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `/` |
+| Build command | `./scripts/build-cloudflare.sh` |
+| Deploy command | `npx --yes wrangler@4.168.0 deploy` |
+
+The [Linux build script](../scripts/build-cloudflare.sh) installs Rust and a checksum-verified wasm-bindgen CLI before calling the local web build. When updating wasm-bindgen in `Cargo.lock`, also update the CLI version and release checksum in the script. The [Workers Static Assets configuration](../wrangler.jsonc) publishes only `target/site`. Regenerate and commit `assets/journey.mp4` locally when the film changes.
+
+### Manual deployment
 
 Install Wrangler once with `npm install --prefix target/deploy-tools --no-save wrangler@4.168.0`. Use `target/deploy-tools/node_modules/.bin/wrangler whoami` to check the account.
 
