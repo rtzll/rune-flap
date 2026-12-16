@@ -5,11 +5,11 @@
 mod app;
 mod board;
 mod deck;
+mod departures;
 mod editor;
 mod pages;
-mod sample;
 mod sound;
-mod trains;
+
 mod view;
 
 use app::{Page, State};
@@ -25,30 +25,30 @@ fn main() {
     let spec = AppSpec {
         min_size: Some((view::SIZE.0 * 0.6, view::SIZE.1 * 0.6)),
         scenes: &[
-            ("uhr", |s: &mut State| s.open(Page::Clock)),
+            ("clock", |s: &mut State| s.open(Page::Clock)),
             ("text", |s: &mut State| s.open(Page::Text)),
-            ("bilder", |s: &mut State| s.open(Page::Pictures)),
+            ("gallery", |s: &mut State| s.open(Page::Pictures)),
         ],
-        setup: Some(State::setup),
+
         poll: Some(State::poll),
         on_key: Some(|state, event, _| state.key(event)),
         ..AppSpec::new("Fallblatt", view::SIZE, State::new, view::view)
     };
     let item = |title: &str, keys: &str, action| {
         MenuItem::new(title, action)
-            .menu("Tafel")
+            .menu("Board")
             .key_equivalent(keys.parse().expect("a valid shortcut"))
     };
     App::new(spec)
         .chrome(CHROME)
         .aspect_ratio(view::SIZE)
         .wide_color(true)
-        .menu_item(item("Abfahrt", "cmd+1", |s, _| s.open(Page::Trains)))
-        .menu_item(item("Uhr", "cmd+2", |s, _| s.open(Page::Clock)))
-        .menu_item(item("Text", "cmd+3", |s, _| s.open(Page::Text)))
-        .menu_item(item("Bilder", "cmd+4", |s, _| s.open(Page::Pictures)))
-        .menu_item(item("Text zentrieren", "cmd+e", |s, _| s.center()))
-        .menu_item(item("Text leeren", "cmd+k", |s, _| s.clear()))
-        .menu_item(item("Ton ein oder aus", "cmd+t", |s, _| s.toggle_sound()))
+        .menu_item(item("Departures", "cmd+1", |s, _| s.open(Page::Trains)))
+        .menu_item(item("Clock", "cmd+2", |s, _| s.open(Page::Clock)))
+        .menu_item(item("Playground", "cmd+3", |s, _| s.open(Page::Text)))
+        .menu_item(item("Gallery", "cmd+4", |s, _| s.open(Page::Pictures)))
+        .menu_item(item("Center text", "cmd+e", |s, _| s.center()))
+        .menu_item(item("Clear text", "cmd+k", |s, _| s.clear()))
+        .menu_item(item("Toggle sound", "cmd+t", |s, _| s.toggle_sound()))
         .run();
 }

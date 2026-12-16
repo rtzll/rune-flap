@@ -33,7 +33,7 @@ impl Clatter {
         let mixer = Mutex::new(Mixer::new());
         let spec = AudioOutputSpec::new(SampleFormat::F32, SAMPLE_RATE, 2)
             .app_name("Fallblatt")
-            .stream_name("Klappern")
+            .stream_name("Clatter")
             .volume(volume)
             .on_render(move |out, _| {
                 let mut mixer = mixer.lock().unwrap_or_else(|e| e.into_inner());

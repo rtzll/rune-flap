@@ -146,11 +146,11 @@ fn touch_area(at: Layout, width: f32, height: f32) -> El {
 
 fn header(state: &State, u: f32, width: f32) -> El {
     let (title, hint) = match state.page {
-        Page::Trains => (state.station().name, "← → Bahnhof"),
-        Page::Clock => ("Berlin", ""),
-        Page::Text if state.brush.is_some() => ("Malen", "über die Tafel ziehen"),
-        Page::Text => ("Text", "einfach tippen"),
-        Page::Pictures => ("Bilder", "← → blättern"),
+        Page::Trains => (state.terminal(), "← →  Sample schedule"),
+        Page::Clock => ("Local time", ""),
+        Page::Text if state.brush.is_some() => ("Paint", "Drag across the board"),
+        Page::Text => ("Write", "Type or paste"),
+        Page::Pictures => ("Gallery", "← →  Browse"),
     };
     let title = row()
         .key("title")
@@ -190,7 +190,7 @@ fn header(state: &State, u: f32, width: f32) -> El {
             .on_press(move |s: &mut State| s.open(page))
     });
     bar.child(row().gap(6.0 * u).children(pages)).child(
-        button("Ton", u, state.sound_on)
+        button("Sound", u, state.sound_on)
             .role("switch")
             .checked(state.sound_on)
             .on_press(State::toggle_sound),
@@ -203,7 +203,7 @@ fn palette(brush: Option<Leaf>, u: f32) -> El {
         0xe9e6dc, 0xc8261b, 0xe4761b, 0xf0bd1e, 0x3f9a45, 0x2a62b8, 0x7b479b, 0x0c0c0d,
     ];
     let names = [
-        "Weiß", "Rot", "Orange", "Gelb", "Grün", "Blau", "Violett", "Leer",
+        "White", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Erase",
     ];
     let leaves = COLORS.into_iter().chain([' ']);
     let chips = leaves.zip(paints).zip(names).map(|((c, paint), name)| {

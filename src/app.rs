@@ -1,21 +1,17 @@
-//! Decides what the board shows, when it changes and when to fetch trains again.
-
+//! A self-contained display with a reproducible clock for footage.
 use std::time::Duration;
 
 use chrono::{DateTime, Local, TimeZone};
-use rune::{Key, KeyEvent, Latest, Live, Tx, Waker, prefs::Prefs};
+use rune::{Key, KeyEvent, Live, Tx, prefs::Prefs};
 use serde::{Deserialize, Serialize};
 
 use crate::board::{Board, Sheet};
 use crate::deck::Leaf;
+use crate::departures::{TERMINALS, departures};
 use crate::editor::Editor;
 use crate::pages;
-use crate::sample;
 use crate::sound::Clatter;
-use crate::trains::{self, STATIONS, Station, Train};
 
-const REFRESH_SECONDS: f64 = 60.0;
-const RETRY_SECONDS: f64 = 15.0;
 const PICTURE_SECONDS: f64 = 20.0;
 /// The board starts blank, so the first picture can be watched falling into place.
 const START_SECONDS: f64 = 0.4;
@@ -34,10 +30,10 @@ impl Page {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Trains => "Abfahrt",
-            Self::Clock => "Uhr",
-            Self::Text => "Text",
-            Self::Pictures => "Bilder",
+            Self::Trains => "Departures",
+            Self::Clock => "Clock",
+            Self::Text => "Playground",
+            Self::Pictures => "Gallery",
         }
     }
 }
@@ -54,31 +50,20 @@ pub struct State {
 
     clatter: Clatter,
     station: usize,
-    trains: Vec<Train>,
-    message: &'static str,
-    request: Latest<(usize, Result<Vec<Train>, String>)>,
     picture: usize,
 
     clock: f64,
-    next_fetch: f64,
     next_picture: f64,
     /// What the board is turning to.
     shown: Sheet,
     stroke: Option<(usize, usize)>,
     prefs: Prefs,
-    /// When the sample timetable starts. `None` means live data.
     sample: Option<DateTime<Local>>,
 }
 
 impl State {
     pub fn new() -> Self {
-        // `RUNE_FLAP_DEMO=1` shows the sample timetable, `=0` uses live data even in a headless run.
-        let sample = match std::env::var("RUNE_FLAP_DEMO").as_deref() {
-            Ok("0") => false,
-            Ok(_) => true,
-            Err(_) => rune::is_headless(),
-        };
-        if sample {
+        if rune::is_headless() {
             Self::sample()
         } else {
             Self::with(Prefs::open("rune-flap"), None)
@@ -104,13 +89,9 @@ impl State {
             editor: Editor::new(prefs.get("text")),
             brush: None,
             clatter: Clatter::new(),
-            station: station.min(STATIONS.len() - 1),
-            trains: Vec::new(),
-            message: "Züge werden geladen",
-            request: Latest::default(),
+            station: station % TERMINALS.len(),
             picture: 0,
             clock: 0.0,
-            next_fetch: 0.0,
             next_picture: PICTURE_SECONDS,
             shown: Sheet::new(),
             stroke: None,
@@ -119,12 +100,8 @@ impl State {
         }
     }
 
-    pub fn setup(&mut self, waker: Waker) {
-        self.request.set_waker(waker);
-    }
-
-    pub fn station(&self) -> &'static Station {
-        &STATIONS[self.station]
+    pub fn terminal(&self) -> &'static str {
+        TERMINALS[self.station].name
     }
 
     fn now(&self) -> DateTime<Local> {
@@ -156,11 +133,8 @@ impl State {
         let wrap = |i: usize, n: usize| (i as isize + step).rem_euclid(n as isize) as usize;
         match self.page {
             Page::Trains => {
-                self.station = wrap(self.station, STATIONS.len());
+                self.station = wrap(self.station, TERMINALS.len());
                 let _ = self.prefs.set("station", &self.station);
-                self.trains.clear();
-                self.message = "Züge werden geladen";
-                self.next_fetch = self.clock;
             }
             Page::Pictures => {
                 self.picture = wrap(self.picture, pages::PICTURE_COUNT);
@@ -282,41 +256,8 @@ impl State {
     }
 
     fn receive(&mut self) {
-        if let Some((station, result)) = self.request.take()
-            && station == self.station
-        {
-            self.take_trains(result);
-        }
-        if self.page == Page::Trains && self.clock >= self.next_fetch {
-            self.fetch();
-        }
         if self.page == Page::Pictures && self.clock >= self.next_picture {
             self.browse(1);
-        }
-    }
-
-    fn fetch(&mut self) {
-        self.next_fetch = self.clock + REFRESH_SECONDS;
-        if let Some(start) = self.sample {
-            self.take_trains(Ok(sample::departures(start, self.now())));
-        } else {
-            self.request.request(self.station, |station| {
-                (station, trains::departures(STATIONS[station].id))
-            });
-        }
-    }
-
-    fn take_trains(&mut self, result: Result<Vec<Train>, String>) {
-        match result {
-            Ok(trains) => {
-                self.trains = trains;
-                self.message = "Keine Züge";
-            }
-            // Keep showing the last known trains; they still leave.
-            Err(_) => {
-                self.message = "Keine Verbindung";
-                self.next_fetch = self.clock + RETRY_SECONDS;
-            }
         }
     }
 
@@ -326,10 +267,7 @@ impl State {
             return Sheet::new();
         }
         match self.page {
-            Page::Trains if self.trains.iter().all(|t| t.is_gone(now)) => {
-                pages::notice(self.station(), self.message, now)
-            }
-            Page::Trains => pages::departures(self.station(), &self.trains, now),
+            Page::Trains => departures(self.station, self.clock),
             Page::Clock => pages::clock(now),
             Page::Text => self.editor.sheet.clone(),
             Page::Pictures => pages::picture(self.picture),
@@ -358,22 +296,12 @@ mod tests {
     }
 
     #[test]
-    fn departed_trains_make_room() {
-        let mut state = at(1.0);
-        assert!(state.compose().row(1).starts_with("10:16 ICE1006"));
-        go(&mut state, 240.0);
-        assert!(state.compose().row(0).starts_with("10:18"));
-        assert!(state.compose().row(1).starts_with("10:21 EC 177"));
-    }
-
-    #[test]
-    fn arrows_change_the_station() {
-        let mut state = at(1.0);
+    fn browse_terminals() {
+        let mut state = at(1.);
         assert!(press(&mut state, Key::Left));
-        go(&mut state, 2.0);
-        assert!(state.compose().row(0).contains("FLUGHAFEN BER"));
+        assert!(state.compose().row(0).contains("TOKYO HANEDA"));
         press(&mut state, Key::Right);
-        assert_eq!(state.station().name, "Berlin Hbf");
+        assert_eq!(state.terminal(), "London");
     }
 
     #[test]
@@ -399,14 +327,5 @@ mod tests {
         assert_eq!(state.compose().row(1).trim(), "🟥🟥🟥🟥    🟥");
         press(&mut state, Key::Escape);
         assert_eq!(state.brush, None);
-    }
-
-    #[test]
-    fn a_lost_connection_keeps_the_trains() {
-        let mut state = at(1.0);
-        state.take_trains(Err("offline".into()));
-        assert!(state.compose().row(1).contains("HAMBURG"));
-        state.trains.clear();
-        assert!(state.compose().row(3).contains("KEINE VERBINDUNG"));
     }
 }

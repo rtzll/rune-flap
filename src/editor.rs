@@ -7,7 +7,7 @@ use crate::deck::{Ink, Leaf, fold};
 const MARGIN: usize = 2;
 const FIRST_ROW: usize = 2;
 
-const GREETING: &str = "\n\nGUTEN TAG\n\nTIPPEN SIE ETWAS!\n\n🟥🟥🟧🟧🟨🟨🟩🟩🟦🟦🟪🟪";
+const GREETING: &str = "\n\nHELLO WORLD\n\nTYPE SOMETHING!\n\n🟥🟥🟧🟧🟨🟨🟩🟩🟦🟦🟪🟪";
 
 pub struct Editor {
     pub sheet: Sheet,
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn typing_replaces_the_old_message() {
         let mut editor = Editor::new(None);
-        assert_eq!(lines(&editor)[0], "GUTEN TAG");
+        assert_eq!(lines(&editor)[0], "HELLO WORLD");
         editor.type_text("h");
         editor.type_text("i");
         editor.new_line();
