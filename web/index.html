@@ -155,7 +155,10 @@
           /></svg
         >Fallblatt
       </h1>
-      <nav><button type="button" id="expand">Full screen</button></nav>
+      <nav>
+        <a href="./journey.mp4">Watch film</a>
+        <button type="button" id="expand">Full screen</button>
+      </nav>
     </header>
     <figure>
       <canvas
@@ -163,12 +166,16 @@
         style="height: 100%"
         aria-label="Interactive split-flap board"
       ></canvas>
-      <img
+      <video
         hidden
         id="poster"
-        src="./board.png"
-        alt="Sample airport departures on a mechanical split-flap display"
-      />
+        controls
+        playsinline
+        preload="none"
+        poster="./board.png"
+        src="./journey.mp4"
+        aria-label="The Journey, a split-flap film from London to Tokyo"
+      ></video>
       <p id="status" role="status">Starting the board…</p>
     </figure>
     <footer>
@@ -199,7 +206,7 @@
       display.hidden = status.hidden = true;
       document.querySelector("#poster").hidden = false;
       document.querySelector("#hint").textContent =
-        "Preview only. The interactive display needs a WebGPU browser and a secure connection.";
+        "Press play for The Journey. The interactive board needs WebGPU and a secure connection.";
     }
     display.addEventListener("runegpufallback", (event) =>
       fallback(event.detail),

@@ -13,7 +13,7 @@ out=target/site
 mkdir -p "$out"
 wasm-bindgen --target web --no-typescript --remove-name-section --out-dir "$out" --out-name flap \
     target/wasm/wasm32-unknown-unknown/web/rune_flap.wasm
-cp web/index.html assets/board.png "$out/"
+cp web/index.html assets/board.png assets/journey.mp4 "$out/"
 # Rune requests its extended character sets after drawing the first frame.
 fonts=$(cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown | python3 -c '
 import json,sys,pathlib
