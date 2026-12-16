@@ -125,7 +125,10 @@ impl Mixer {
         self.voices.push(Voice {
             click: self.random.below(CLICKS) + if landing.last { CLICKS } else { 0 },
             at: -landing.at * SAMPLE_RATE as f32,
-            pitch: self.random.between(0.86, 1.16),
+            pitch: match landing.track {
+                Some(i) => [2.0, 1.65, 1.3, 1.0, 0.82, 0.65, 0.49, 0.34][i],
+                None => self.random.between(0.86, 1.16),
+            },
             gain: [gain * pan.cos(), gain * pan.sin()],
         });
     }
@@ -224,7 +227,12 @@ mod tests {
     const FRAME: usize = SAMPLE_RATE as usize / 60;
 
     fn landing(column: usize, at: f32, last: bool) -> Landing {
-        Landing { at, column, last }
+        Landing {
+            at,
+            column,
+            last,
+            track: None,
+        }
     }
 
     fn loudness(samples: impl Iterator<Item = f32>) -> f32 {

@@ -284,6 +284,11 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
             c += amber * 0.20 * exp(-max(d, 0.0) / (3.4 * u));
         }
 
+        // A playhead light can travel faster than the drum.
+        if (rune_param(6u) == id.x) {
+            c += vec3<f32>(0.35, 0.19, 0.02) * (0.25 + 0.75 * shape);
+        }
+
         // The lamp doesn't reach the corners as well.
         let reach = (px - size * vec2<f32>(0.2 + 0.6 * rune_param(8u), 0.1)) / size.x;
         c = c * (1.10 - 0.62 * dot(reach, reach));

@@ -18,8 +18,9 @@ open target/Fallblatt.app
 - **Playground** lets you type, paste or drag a brush across the board. Escape puts the brush down. Use ⌘E to center and ⌘K to clear.
 - **Gallery** rotates through seven pieces of pixel art. Select a thumbnail or use the arrow keys. Click Slideshow to pause.
 - **Weather** shows fictional weather postcards. Switch cities with the arrows and choose Celsius or Fahrenheit.
+- **Music** turns the columns into 32 sixteenth notes. Click or drag to add beats, start on a lit pad to erase, and press Play or Space. Each row has a different pitch. The arrows adjust tempo in steps of 5 BPM.
 
-Switch pages with ⌘1 through ⌘5. Toggle sound with ⌘T. The app remembers your page, departure board and artwork locally. All examples run offline.
+Switch pages with ⌘1 through ⌘6. Toggle sound with ⌘T. The app remembers your page, departure board and artwork locally. All examples run offline.
 
 ## How it works
 

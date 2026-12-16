@@ -88,7 +88,12 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
                     at.pitch.0 * s,
                     at.pitch.1 * s,
                 ])
-                .uniform_vec4([at.unit * s, cursor, 0.0, 0.0])
+                .uniform_vec4([
+                    at.unit * s,
+                    cursor,
+                    state.music.step.map_or(-1., |i| i as f32),
+                    0.0,
+                ])
                 .live_vec2(&state.pointer)
                 .pending(ShaderPending::Hidden),
         );
@@ -152,6 +157,7 @@ fn header(state: &State, u: f32, width: f32) -> El {
         Page::Text if state.brush.is_some() => ("Paint", "Drag across the board"),
         Page::Text => ("Write", "Type or paste"),
         Page::Pictures => (crate::pages::NAMES[state.picture], "← →  Browse"),
+        Page::Music => ("Sequencer", "Drag to draw beats"),
         Page::Weather => (state.weather.city(), "← →  Sample weather"),
     };
     let title = row()
@@ -337,6 +343,30 @@ fn controls(state: &State, u: f32, width: f32, height: f32) -> El {
                 button("Slideshow", u, state.slideshow)
                     .on_press(|s: &mut State| s.toggle_slideshow()),
             ),
+        Page::Music => strip
+            .child(
+                button(
+                    if state.music.step.is_some() {
+                        "Stop"
+                    } else {
+                        "Play"
+                    },
+                    u,
+                    state.music.step.is_some(),
+                )
+                .on_press(State::play_music),
+            )
+            .child(prev())
+            .child(
+                text(format!("{} BPM", state.music.bpm))
+                    .font(TextStyle::new(14. * u, 600.))
+                    .color(Color::srgb(0xe9e6dc)),
+            )
+            .child(next())
+            .child(button("Clear", u, false).on_press(|s: &mut State| s.music.pattern = [0; ROWS]))
+            .child(button("Preset", u, false).on_press(|s: &mut State| {
+                s.music.pattern = crate::music::Music::default().pattern
+            })),
         Page::Weather => strip
             .child(prev())
             .child(

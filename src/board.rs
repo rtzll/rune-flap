@@ -60,6 +60,7 @@ pub struct Landing {
     pub column: usize,
     /// The module stops here.
     pub last: bool,
+    pub track: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -148,12 +149,8 @@ impl Module {
 
     fn release(&mut self) {
         self.from = self.to;
-        // Large clock pixels have a two-leaf black/white drum. Waiting for the
-        // alphabet here would make a seconds display fall several ticks behind.
-        self.to = if self.binary
-            && matches!(self.from.char(), ' ' | '⬜')
-            && matches!(self.target.char(), ' ' | '⬜')
-        {
+        // A two-leaf drum keeps clock digits and percussion pads responsive.
+        self.to = if self.binary {
             self.target
         } else {
             self.from.next(self.target)
@@ -190,9 +187,9 @@ impl Board {
         board
     }
 
-    pub fn clock_pixels(&mut self, enabled: bool) {
-        for m in &mut self.modules[..COLUMNS * (ROWS - 1)] {
-            m.binary = enabled;
+    pub fn short_decks(&mut self, clock: bool, music: bool) {
+        for (i, m) in self.modules.iter_mut().enumerate() {
+            m.binary = music || (clock && i < COLUMNS * (ROWS - 1));
         }
     }
 
@@ -230,7 +227,14 @@ impl Board {
         let mut landings = Vec::new();
         for (i, module) in self.modules.iter_mut().enumerate() {
             let column = i % COLUMNS;
-            module.step(dt, |at, last| landings.push(Landing { at, column, last }));
+            module.step(dt, |at, last| {
+                landings.push(Landing {
+                    at,
+                    column,
+                    last,
+                    track: None,
+                })
+            });
         }
         self.upload();
         Some(landings)
@@ -292,7 +296,7 @@ mod tests {
     #[test]
     fn clock_pixels_settle_before_the_next_tick() {
         let mut board = Board::new();
-        board.clock_pixels(true);
+        board.short_decks(true, false);
         for c in ['⬜', ' ', '⬜'] {
             let mut s = Sheet::new();
             s.set(0, 0, Leaf::new(c, Ink::White));

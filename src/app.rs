@@ -24,15 +24,17 @@ pub enum Page {
     Text,
     Pictures,
     Weather,
+    Music,
 }
 
 impl Page {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Trains,
         Self::Clock,
         Self::Text,
         Self::Pictures,
         Self::Weather,
+        Self::Music,
     ];
 
     pub fn name(self) -> &'static str {
@@ -42,6 +44,7 @@ impl Page {
             Self::Text => "Playground",
             Self::Pictures => "Gallery",
             Self::Weather => "Weather",
+            Self::Music => "Music",
         }
     }
 }
@@ -61,6 +64,7 @@ pub struct State {
     pub picture: usize,
     pub slideshow: bool,
     pub previews: [rune::Pixels; pages::PICTURE_COUNT],
+    pub music: crate::music::Music,
     pub weather: crate::weather::Forecast,
     pub clocks: crate::clocks::Clock,
 
@@ -105,6 +109,7 @@ impl State {
             picture: 0,
             slideshow: true,
             previews: std::array::from_fn(pages::preview),
+            music: Default::default(),
             weather: Default::default(),
             clocks: Default::default(),
             clock: 0.0,
@@ -130,6 +135,9 @@ impl State {
     // --- Actions ---------------------------------------------------------------------------
 
     pub fn open(&mut self, page: Page) {
+        if page != Page::Music {
+            self.music.step = None;
+        }
         self.page = page;
         self.brush = None;
         self.next_picture = self.clock + PICTURE_SECONDS;
@@ -150,6 +158,7 @@ impl State {
         match self.page {
             Page::Trains => self.select_terminal(wrap(self.station, TERMINALS.len())),
             Page::Pictures => self.select_picture(wrap(self.picture, pages::PICTURE_COUNT)),
+            Page::Music => self.music.tempo(step.signum() as i32 * 5),
             Page::Weather => self.weather.browse(step),
             Page::Clock => self.clocks.browse(step),
             Page::Text => {}
@@ -169,6 +178,13 @@ impl State {
     }
     pub fn toggle_timer(&mut self) {
         self.clocks.timer.toggle(self.clock)
+    }
+
+    pub fn play_music(&mut self) {
+        if self.music.step.is_none() && !self.sound_on {
+            self.toggle_sound();
+        }
+        self.music.toggle(self.clock);
     }
 
     pub fn pick_brush(&mut self, leaf: Leaf) {
@@ -203,6 +219,10 @@ impl State {
 
     /// The pointer goes down on a cell or moves on to another one while held.
     pub fn touch(&mut self, cell: (usize, usize), began: bool) {
+        if self.page == Page::Music {
+            self.music.touch(cell, began);
+            return;
+        }
         if self.page != Page::Text {
             return;
         }
@@ -219,7 +239,8 @@ impl State {
 
     pub fn key(&mut self, event: &KeyEvent) -> bool {
         if self.page != Page::Text {
-            match event.key {
+            match &event.key {
+                Key::Text(c) if c == " " && self.page == Page::Music => self.play_music(),
                 Key::Left => self.browse(-1),
                 Key::Right => self.browse(1),
                 _ => return false,
@@ -251,24 +272,32 @@ impl State {
         self.clock = clock;
         self.receive();
 
+        let previous = self.music.step;
+        let notes = self.music.tick(clock);
+        if self.sound_on && !notes.is_empty() {
+            self.clatter.play(&notes, clock);
+        }
         let sheet = self.compose();
         let changed = sheet != self.shown;
         if changed {
-            self.board.clock_pixels(self.page == Page::Clock);
-            self.board.turn_to(&sheet, self.page != Page::Text);
+            self.board
+                .short_decks(self.page == Page::Clock, self.page == Page::Music);
+            self.board
+                .turn_to(&sheet, !matches!(self.page, Page::Text | Page::Music));
             self.shown = sheet;
         }
         if let Some(landings) = self.board.step(dt)
+            && self.page != Page::Music
             && self.sound_on
         {
             self.clatter.play(&landings, clock);
         }
-        tx.wake_after(if self.board.is_still() {
+        tx.wake_after(if self.board.is_still() && self.music.step.is_none() {
             self.idle()
         } else {
             Duration::from_millis(8)
         });
-        changed
+        changed || previous != self.music.step
     }
 
     /// How long nothing will happen by itself.
@@ -305,6 +334,7 @@ impl State {
             Page::Trains => departures(self.station, self.clock),
             Page::Clock => self.clocks.sheet(now, self.clock),
             Page::Weather => self.weather.sheet(),
+            Page::Music => self.music.sheet(),
             Page::Text => self.editor.sheet.clone(),
             Page::Pictures => pages::picture(self.picture),
         }
