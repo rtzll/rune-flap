@@ -3,6 +3,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#161716" />
+  <meta
+    name="description"
+    content="Play a beat, paint with mechanical flaps or follow a flight from London to Berlin on an interactive split-flap board."
+  />
   <title>Fallblatt — Mechanical split-flap display</title>
   <style>
     * {
@@ -215,8 +219,18 @@
     try {
       if (!navigator.gpu || !(await navigator.gpu.requestAdapter()))
         throw Error("No WebGPU adapter");
-      const { default: init } = await import("./flap.js");
-      await init();
+      const [{ default: init }, archive] = await Promise.all([
+        import("./flap.js"),
+        fetch("./flap_bg.wasm.gz"),
+      ]);
+      if (!archive.ok) throw Error(`Board download failed (${archive.status})`);
+      // Stream the module to wasm-bindgen while the browser decompresses it.
+      const bytes = archive.body.pipeThrough(new DecompressionStream("gzip"));
+      await init({
+        module_or_path: new Response(bytes, {
+          headers: { "Content-Type": "application/wasm" },
+        }),
+      });
       status.hidden = true;
     } catch (error) {
       fallback(error);

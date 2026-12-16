@@ -45,7 +45,7 @@ One additional test opens the sound output muted. Run it with `cargo test --lock
 
 ## WebAssembly
 
-Use the same pinned Rune revision as the native app. Install Python 3 and the CLI version from the project lockfile.
+Use the same pinned Rune revision as the native app. Install Python 3, gzip and the CLI version from the project lockfile.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -54,6 +54,6 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked --root target/tools
 python3 -m http.server 4187 --bind 127.0.0.1 --directory target/site
 ```
 
-Open [localhost](http://127.0.0.1:4187). Serve the complete output directory, including the snippets and fonts, over localhost or HTTPS with the WebAssembly MIME type and compression. The experimental browser target requires WebGPU for the custom shader. The site offers the film on unsupported devices. The interactive module is about 28 MB before compression. For a small screen, use landscape orientation.
+Open [localhost](http://127.0.0.1:4187). Serve the complete output directory, including the snippets and fonts, over localhost or HTTPS. Serve `flap_bg.wasm.gz` as a regular gzip archive. The browser decompresses it and compiles the module as it streams in. The experimental browser target requires WebGPU for the custom shader. The site offers the film on unsupported devices. The interactive module is about 9 MB compressed. For a small screen, use landscape orientation.
 
 Rust owns the board, view, input, click synthesis and timing. The page mounts a Rune canvas. A Web Audio adapter schedules the generated click bank after the first Sound or Play gesture. The browser starts muted on every load. Preferences stay in local storage.
