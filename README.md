@@ -35,7 +35,7 @@ Switch pages on macOS with ⌘1 through ⌘7. Toggle sound with ⌘T. The app re
 
 The 256 modules each carry a deck of 66 flaps. They only travel forwards. Going from A to B takes one click, going back takes 65. Digit counters can roll directly from nine to zero.
 
-A single WGSL shader intersects the viewing ray with the turning flap. Shadows, perspective and motion blur follow its angle. Move the pointer to shift the lamp. The stereo mixer synthesizes every impact, including a different click as a module stops.
+A single WGSL shader intersects the viewing ray with the turning flap. Shadows, perspective and motion blur follow its angle. Move the pointer to shift the lamp. The stereo mixer groups close impacts into one softer click and adds a low knock when a module stops. Music keeps every note.
 
 See the [development guide](docs/development.md) for tests and headless rendering.
 

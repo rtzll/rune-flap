@@ -1,11 +1,43 @@
-//! The clatter. Every leaf that lands starts its own short click, synthesized at launch and placed
-//! left or right of centre by its column.
+//! Mechanical clicks. A group of nearby impacts shares a single audible attack.
+//! The sequencer has its own voices and keeps every note.
 
 use crate::board::{COLUMNS, Landing};
 
 const SAMPLE_RATE: u32 = 48_000;
 const CLICKS: usize = 12;
 const MAX_VOICES: usize = 400;
+
+/// Keep the timing and position of a real flap, then leave room for its decay.
+/// The next opening is in seconds on the board clock, independent of frame rate.
+pub struct Impacts {
+    next: f64,
+    spacing: Random,
+}
+
+impl Default for Impacts {
+    fn default() -> Self {
+        Self {
+            next: f64::NEG_INFINITY,
+            spacing: Random(0x71ae_5a87),
+        }
+    }
+}
+
+impl Impacts {
+    pub fn group(&mut self, hits: &mut Vec<Landing>, start: f64) {
+        hits.sort_unstable_by(|a, b| a.at.total_cmp(&b.at));
+        hits.retain(|hit| {
+            let time = start + f64::from(hit.at);
+            if time < self.next {
+                return false;
+            }
+            // Vary the gap so sustained motion doesn't become a metronome.
+            self.next = time + f64::from(self.spacing.between(0.016, 0.036));
+            true
+        });
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
     use super::*;
@@ -167,11 +199,14 @@ pub fn soundtrack() -> std::io::Result<()> {
     let mut output = BufWriter::new(stdout().lock());
     let mut mixer = Mixer::new();
     let mut journey = Journey::default();
+    let mut impacts = Impacts::default();
     let mut board = Board::new();
     let mut shown = Sheet::new();
     let mut samples = [0.; (SAMPLE_RATE / FPS * 2) as usize];
-    for _ in 0..(LENGTH as u32 * FPS) {
-        if let Some(hits) = journey.advance(f64::from(1.0 / FPS as f32), &mut board, &mut shown) {
+    for frame in 0..(LENGTH as u32 * FPS) {
+        if let Some(mut hits) = journey.advance(f64::from(1.0 / FPS as f32), &mut board, &mut shown)
+        {
+            impacts.group(&mut hits, f64::from(frame) / f64::from(FPS));
             for hit in hits {
                 mixer.start(hit);
             }
@@ -216,16 +251,18 @@ impl Mixer {
         if self.voices.len() >= MAX_VOICES {
             return;
         }
-        // A full board is loud, but not two hundred times as loud as one module.
+        // Leave headroom for chords in Music.
         let crowd = (1.0 + self.voices.len() as f32 / 14.0).sqrt();
         let gain = self.random.between(0.6, 1.0) * if landing.last { 1.25 } else { 0.8 } / crowd;
-        let pan = landing.column as f32 / (COLUMNS - 1) as f32 * 1.1 + 0.235;
+        let spread = if landing.track.is_some() { 1.1 } else { 0.64 };
+        let pan = std::f32::consts::FRAC_PI_4
+            + (landing.column as f32 / (COLUMNS - 1) as f32 - 0.5) * spread;
         self.voices.push(Voice {
             click: self.random.below(CLICKS) + if landing.last { CLICKS } else { 0 },
             at: -landing.at * SAMPLE_RATE as f32,
             pitch: match landing.track {
                 Some(i) => [2.0, 1.65, 1.3, 1.0, 0.82, 0.65, 0.49, 0.34][i],
-                None => self.random.between(0.86, 1.16),
+                None => self.random.between(0.95, 1.05),
             },
             gain: [gain * pan.cos(), gain * pan.sin()],
         });
@@ -269,34 +306,41 @@ fn click(random: &mut Random, stop: bool) -> Vec<f32> {
     let rate = SAMPLE_RATE as f32;
     // Frequency in hertz, decay in seconds, level.
     let mut modes = vec![
-        (random.between(1500.0, 2300.0), 0.0030, 0.30),
-        (random.between(3100.0, 4700.0), 0.0018, 0.24),
-        (random.between(620.0, 880.0), 0.0060, 0.14),
+        (random.between(1370.0, 1520.0), 0.0019, 0.22),
+        (random.between(2200.0, 2550.0), 0.0016, 0.10),
+        (random.between(510.0, 580.0), 0.0030, 0.18),
     ];
+    modes.push((random.between(260., 305.), 0.0040, 0.15));
     if stop {
-        modes.push((random.between(170.0, 240.0), 0.0150, 0.30));
-        modes.push((random.between(380.0, 520.0), 0.0090, 0.20));
+        modes.push((random.between(170.0, 240.0), 0.0120, 0.19));
+        modes.push((random.between(380.0, 520.0), 0.0080, 0.12));
     }
     let length = (rate * if stop { 0.070 } else { 0.030 }) as usize;
     let mut smooth = 0.0;
-    (0..length)
+    let mut samples: Vec<f32> = (0..length)
         .map(|i| {
             let t = i as f32 / rate;
             let white = random.between(-1.0, 1.0);
-            smooth += (white - smooth) * 0.35;
-            // Noise without its bass, so a crowd of clicks rustles instead of roaring.
-            let noise = (white - smooth) * (-t / 0.0011).exp() * 0.42;
+            // A little filtered texture under the resonances, without the sharp hiss.
+            smooth += (white - smooth) * 0.38;
+            let noise = smooth * (-t / 0.0024).exp() * 0.40;
             let ring: f32 = modes
                 .iter()
                 .map(|(hz, decay, level)| {
                     (t * hz * std::f32::consts::TAU).sin() * (-t / decay).exp() * level
                 })
                 .sum();
-            let attack = (i as f32 / 10.0).min(1.0);
+            let attack = (i as f32 / 12.0).min(1.0);
             let fade = ((length - i) as f32 / 200.0).min(1.0);
             (noise + ring) * attack * fade * 0.5
         })
-        .collect()
+        .collect();
+    // A quieter second contact as the plastic settles against the stack.
+    let delay = (rate * random.between(0.005, 0.009)) as usize;
+    for i in (delay..length).rev() {
+        samples[i] += 0.36 * samples[i - delay];
+    }
+    samples
 }
 
 /// Xorshift: the same clicks on every launch.
@@ -364,27 +408,53 @@ mod tests {
     }
 
     #[test]
-    fn a_full_board_is_louder_but_does_not_clip() {
+    fn grouping_is_independent_of_frame_boundaries() {
+        let simulate = |chunk: usize| {
+            let mut impacts = Impacts::default();
+            let mut kept = Vec::new();
+            for base in (0..1000).step_by(chunk) {
+                let mut hits = (0..chunk)
+                    .rev()
+                    .map(|n| landing((base + n) % COLUMNS, n as f32 / 1000., false))
+                    .collect();
+                impacts.group(&mut hits, base as f64 / 1000.);
+                kept.extend(hits.iter().map(|h| h.column));
+            }
+            kept
+        };
+        let hits = simulate(10);
+        assert_eq!(hits, simulate(40));
+        assert!((27..=63).contains(&hits.len()));
+    }
+
+    #[test]
+    fn a_full_board_stays_close_to_the_level_of_one_motor() {
         let mut out = vec![0.0; 2 * FRAME];
         let mut level = |modules: usize| {
             let mut mixer = Mixer::new();
             let mut sum = Vec::new();
+            let mut impacts = Impacts::default();
             for frame in 0..60 {
+                let mut hits = Vec::new();
                 for module in 0..modules {
                     if (module * 7 + frame) % 4 == 0 {
                         let at = (module % 16) as f32 / 960.0;
-                        mixer.start(landing(module % COLUMNS, at, false));
+                        hits.push(landing(module % COLUMNS, at, false));
                     }
+                }
+                impacts.group(&mut hits, frame as f64 / 60.);
+                for hit in hits {
+                    mixer.start(hit);
                 }
                 mixer.render(&mut out);
                 sum.extend_from_slice(&out);
             }
             let peak = sum.iter().fold(0.0_f32, |p, s| p.max(s.abs()));
-            assert!(peak < 0.99, "{modules} modules peak at {peak}");
+            assert!(peak < 0.4, "{modules} modules peak at {peak}");
             loudness(sum.into_iter())
         };
         let (one, full) = (level(1), level(256));
-        assert!(full > 3.0 * one && full < 0.4, "one {one}, full {full}");
+        assert!(full > one && full < 2.5 * one, "one {one}, full {full}");
     }
     /// Opens the real output, muted: `cargo test -- --ignored`.
     #[test]

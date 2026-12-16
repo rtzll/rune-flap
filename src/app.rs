@@ -75,6 +75,7 @@ pub struct State {
     pub brush: Option<Leaf>,
 
     clatter: Clatter,
+    impacts: crate::sound::Impacts,
     station: usize,
     pub picture: usize,
     pub slideshow: bool,
@@ -123,6 +124,7 @@ impl State {
             editor: Editor::new(prefs.get("text")),
             brush: None,
             clatter: Clatter::new(),
+            impacts: Default::default(),
             station: station % TERMINALS.len(),
             picture: 0,
             slideshow: true,
@@ -301,6 +303,11 @@ impl State {
 
     // --- Every frame -----------------------------------------------------------------------
 
+    fn play_impacts(&mut self, mut hits: Vec<crate::board::Landing>, dt: f32) {
+        self.impacts.group(&mut hits, self.clock - f64::from(dt));
+        self.clatter.play(&hits, self.clock);
+    }
+
     /// Turns the board towards its sheet and plans the next wake. Returns whether its text
     /// changed.
     pub fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
@@ -320,7 +327,7 @@ impl State {
                 && self.sound_on
                 && !self.cinema
             {
-                self.clatter.play(&hits, clock);
+                self.play_impacts(hits, dt);
             }
             self.camera.set(self.journey.camera());
             tx.wake_after(Duration::from_millis(8));
@@ -344,7 +351,7 @@ impl State {
             && self.page != Page::Music
             && self.sound_on
         {
-            self.clatter.play(&landings, clock);
+            self.play_impacts(landings, dt);
         }
         tx.wake_after(if self.board.is_still() && self.music.step.is_none() {
             self.idle()
