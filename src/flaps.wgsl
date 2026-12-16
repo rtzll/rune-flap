@@ -56,7 +56,7 @@ fn in_air(m: Module) -> bool {
 
 // The lamp hangs above and in front of the board and follows the pointer a little.
 fn lamp() -> vec3<f32> {
-    return normalize(vec3<f32>((rune_param(8u) - 0.5) * 0.7, 0.72 - rune_param(9u) * 0.25, 0.80));
+    return normalize(vec3<f32>((rune_param(12u) - 0.5) * 0.7, 0.72 - rune_param(13u) * 0.25, 0.80));
 }
 
 fn paint(index: f32) -> vec3<f32> {
@@ -175,7 +175,7 @@ fn frame_metal(px: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     // Brushed along its length and anodised black.
     let brush = hash(vec2<f32>(floor(px.x / 90.0) * 0.13, floor(px.y))) * 0.5
         + hash(vec2<f32>(floor(px.x / 23.0), floor(px.y) * 1.7)) * 0.5;
-    let sweep = exp(-pow((px.x / size.x - 0.15 - 0.7 * rune_param(8u)) * 2.6, 2.0));
+    let sweep = exp(-pow((px.x / size.x - 0.15 - 0.7 * rune_param(12u)) * 2.6, 2.0));
     let fall = mix(1.25, 0.65, px.y / size.y);
     var c = vec3<f32>(0.0118, 0.0120, 0.0126) * (0.80 + 0.40 * brush) * fall * (1.0 + 0.65 * sweep);
     c += vec3<f32>(0.055) * exp(-px.y / (1.1 * unit()));
@@ -185,23 +185,25 @@ fn frame_metal(px: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
 @fragment
 fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let size = u_rune.pixel_size;
-    let px = in.uv * size;
+    let screen = in.uv * size;
     let u = unit();
     let half = half_leaf();
     let extent = grid() * pitch();
     let center = origin() + extent * 0.5;
 
-    var color = frame_metal(px, size);
-    let window = box_distance(px - center, extent * 0.5 + 5.0 * u, 5.0 * u);
+    var color = frame_metal(screen, size);
+    let window = box_distance(screen - center, extent * 0.5 + 5.0 * u, 5.0 * u);
     // A milled lip around the modules: in shade above, lit below.
-    let facing = clamp((px.y - center.y) / (extent.y * 0.5), -1.0, 1.0);
+    let facing = clamp((screen.y - center.y) / (extent.y * 0.5), -1.0, 1.0);
     let lip = 1.0 - smoothstep(0.0, 1.8 * u, abs(window - 1.2 * u));
-    let below = (px.y - center.y - extent.y * 0.5) - max(abs(px.x - center.x) - extent.x * 0.5, 0.0);
+    let below = (screen.y - center.y - extent.y * 0.5) - max(abs(screen.x - center.x) - extent.x * 0.5, 0.0);
     let lit = mix(0.002, 0.050, smoothstep(-3.0 * u, 3.0 * u, below));
     color = mix(color, vec3<f32>(lit), lip * 0.9);
 
     let inside = 1.0 - smoothstep(-0.7, 0.7, window);
     if (inside > 0.0) {
+        let focus = vec2<f32>(rune_param(9u), rune_param(10u));
+        let px = origin() + pitch() * focus + (screen - center) / rune_param(8u);
         let q = (px - origin()) / pitch();
         let id = clamp(floor(q), vec2<f32>(0.0), grid() - 1.0);
         let s = (px - origin() - (id + 0.5) * pitch()) * vec2<f32>(1.0, -1.0);
@@ -290,14 +292,14 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         }
 
         // The lamp doesn't reach the corners as well.
-        let reach = (px - size * vec2<f32>(0.2 + 0.6 * rune_param(8u), 0.1)) / size.x;
+        let reach = (px - size * vec2<f32>(0.2 + 0.6 * rune_param(12u), 0.1)) / size.x;
         c = c * (1.10 - 0.62 * dot(reach, reach));
         c = c * mix(0.55, 1.0, smoothstep(0.0, 7.0 * u, -window + max(facing, 0.0) * 7.0 * u));
-        color = mix(color, c, inside);
+        color = mix(color, c * rune_param(11u), inside);
     }
 
     // Break up banding in the dark gradients.
-    color += vec3<f32>((hash(px + 0.5) - 0.5) * 0.0009);
+    color += vec3<f32>((hash(screen + 0.5) - 0.5) * 0.0009);
     color = clamp(color, vec3<f32>(0.0), vec3<f32>(1.0));
     if (u_rune.srgb_blend != 0u) {
         color = rune_linear_to_srgb(color);

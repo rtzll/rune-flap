@@ -94,10 +94,14 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
                     state.music.step.map_or(-1., |i| i as f32),
                     0.0,
                 ])
+                .live_vec4(&state.camera)
                 .live_vec2(&state.pointer)
                 .pending(ShaderPending::Hidden),
         );
 
+    if state.cinema {
+        return el().w_full().h_full().child(board);
+    }
     el().w_full()
         .h_full()
         .fill(Color::srgb(0x17181a))
@@ -161,6 +165,7 @@ fn header(state: &State, u: f32, width: f32) -> El {
         Page::Text if state.brush.is_some() => ("Paint", "Drag across the board"),
         Page::Text => ("Write", "Type or paste"),
         Page::Pictures => (crate::pages::NAMES[state.picture], "← →  Browse"),
+        Page::Journey => ("The Journey", "London to Tokyo"),
         Page::Music => ("Sequencer", "Drag to draw beats"),
         Page::Weather => (state.weather.city(), "← →  Sample weather"),
     };
@@ -352,6 +357,23 @@ fn controls(state: &State, u: f32, width: f32, height: f32) -> El {
                 button("Slideshow", u, state.slideshow)
                     .on_press(|s: &mut State| s.toggle_slideshow()),
             ),
+        Page::Journey => {
+            let play = if state.journey.finished() {
+                "Replay"
+            } else if state.journey.paused {
+                "Resume"
+            } else {
+                "Pause"
+            };
+            let strip = strip.child(button(play, u, true).on_press(State::toggle_journey));
+            if state.journey.finished() {
+                strip
+            } else {
+                strip.child(
+                    button("Restart", u, false).on_press(|s: &mut State| s.open(Page::Journey)),
+                )
+            }
+        }
         Page::Music => strip
             .child(
                 button(

@@ -8,6 +8,7 @@ mod clocks;
 mod deck;
 mod departures;
 mod editor;
+mod journey;
 mod music;
 mod pages;
 mod sound;
@@ -31,6 +32,11 @@ fn spec() -> AppSpec<State> {
     AppSpec {
         min_size: Some((view::SIZE.0 * 0.6, view::SIZE.1 * 0.6)),
         scenes: &[
+            ("film", |s: &mut State| {
+                s.cinema = true;
+                s.open(Page::Journey)
+            }),
+            ("journey", |s: &mut State| s.open(Page::Journey)),
             ("clock", |s: &mut State| s.open(Page::Clock)),
             ("text", |s: &mut State| s.open(Page::Text)),
             ("music", |s: &mut State| s.open(Page::Music)),
@@ -71,6 +77,7 @@ pub fn run() {
         .menu_item(item("Gallery", "cmd+4", |s, _| s.open(Page::Pictures)))
         .menu_item(item("Weather", "cmd+5", |s, _| s.open(Page::Weather)))
         .menu_item(item("Music", "cmd+6", |s, _| s.open(Page::Music)))
+        .menu_item(item("The Journey", "cmd+7", |s, _| s.open(Page::Journey)))
         .menu_item(item("Center text", "cmd+e", |s, _| s.center()))
         .menu_item(item("Clear text", "cmd+k", |s, _| s.clear()))
         .menu_item(item("Toggle sound", "cmd+t", |s, _| s.toggle_sound()))

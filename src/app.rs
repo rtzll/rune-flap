@@ -34,16 +34,18 @@ pub enum Page {
     Pictures,
     Weather,
     Music,
+    Journey,
 }
 
 impl Page {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Trains,
         Self::Clock,
         Self::Text,
         Self::Pictures,
         Self::Weather,
         Self::Music,
+        Self::Journey,
     ];
 
     pub fn name(self) -> &'static str {
@@ -54,12 +56,16 @@ impl Page {
             Self::Pictures => "Gallery",
             Self::Weather => "Weather",
             Self::Music => "Music",
+            Self::Journey => "Demo",
         }
     }
 }
 
 pub struct State {
     pub board: Board,
+    pub cinema: bool,
+    pub journey: crate::journey::Journey,
+    pub camera: Live<[f32; 4]>,
     /// Pointer position in the window, 0..1: the lamp above the board follows it a little.
     pub pointer: Live<[f32; 2]>,
     pub page: Page,
@@ -108,6 +114,9 @@ impl State {
         let station = prefs.get::<usize>("station").unwrap_or(0);
         Self {
             board: Board::new(),
+            cinema: false,
+            journey: Default::default(),
+            camera: Live::new(crate::journey::WIDE),
             pointer: Live::new([0.5, 0.3]),
             page: prefs.get("page").unwrap_or_default(),
             sound_on: !cfg!(target_arch = "wasm32") && prefs.get("sound").unwrap_or(true),
@@ -147,6 +156,12 @@ impl State {
         if page != Page::Music {
             self.music.step = None;
         }
+        self.camera.set(crate::journey::WIDE);
+        if page == Page::Journey {
+            self.board = Board::new();
+            self.shown = Sheet::new();
+            self.journey = Default::default();
+        }
         self.page = page;
         self.brush = None;
         self.next_picture = self.clock + PICTURE_SECONDS;
@@ -173,7 +188,7 @@ impl State {
             Page::Music => self.music.tempo(step.signum() as i32 * 5),
             Page::Weather => self.weather.browse(step),
             Page::Clock => self.clocks.browse(step),
-            Page::Text => {}
+            Page::Text | Page::Journey => {}
         }
     }
     pub fn select_terminal(&mut self, i: usize) {
@@ -190,6 +205,14 @@ impl State {
     }
     pub fn toggle_timer(&mut self) {
         self.clocks.timer.toggle(self.clock)
+    }
+
+    pub fn toggle_journey(&mut self) {
+        if self.journey.finished() {
+            self.open(Page::Journey);
+        } else {
+            self.journey.paused = !self.journey.paused;
+        }
     }
 
     pub fn play_music(&mut self) {
@@ -253,6 +276,7 @@ impl State {
         if self.page != Page::Text {
             match &event.key {
                 Key::Text(c) if c == " " && self.page == Page::Music => self.play_music(),
+                Key::Text(c) if c == " " && self.page == Page::Journey => self.toggle_journey(),
                 Key::Left => self.browse(-1),
                 Key::Right => self.browse(1),
                 _ => return false,
@@ -284,6 +308,23 @@ impl State {
         self.clock = clock;
         self.receive();
 
+        if self.page == Page::Journey {
+            if self.journey.paused || self.journey.finished() {
+                tx.wake_after(self.idle());
+                return false;
+            }
+            let previous = self.shown.clone();
+            if let Some(hits) =
+                self.journey
+                    .advance(f64::from(dt), &mut self.board, &mut self.shown)
+                && self.sound_on
+            {
+                self.clatter.play(&hits, clock);
+            }
+            self.camera.set(self.journey.camera());
+            tx.wake_after(Duration::from_millis(8));
+            return previous != self.shown || self.journey.finished();
+        }
         let previous = self.music.step;
         let notes = self.music.tick(clock);
         if self.sound_on && !notes.is_empty() {
@@ -343,6 +384,7 @@ impl State {
             return Sheet::new();
         }
         match self.page {
+            Page::Journey => self.shown.clone(),
             Page::Trains => departures(self.station, self.clock),
             Page::Clock => self.clocks.sheet(now, self.clock),
             Page::Weather => self.weather.sheet(),
