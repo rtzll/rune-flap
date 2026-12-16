@@ -203,7 +203,7 @@ pub fn soundtrack() -> std::io::Result<()> {
     let mut board = Board::new();
     let mut shown = Sheet::new();
     let mut samples = [0.; (SAMPLE_RATE / FPS * 2) as usize];
-    for frame in 0..(LENGTH as u32 * FPS) {
+    for frame in 0..(LENGTH * f64::from(FPS)).round() as u32 {
         if let Some(mut hits) = journey.advance(f64::from(1.0 / FPS as f32), &mut board, &mut shown)
         {
             impacts.group(&mut hits, f64::from(frame) / f64::from(FPS));

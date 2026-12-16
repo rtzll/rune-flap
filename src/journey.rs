@@ -7,14 +7,13 @@ use crate::{
     pages,
 };
 
-pub const LENGTH: f64 = 22.;
 const BOARDING: f64 = 4.7;
 const TAKEOFF: f64 = 5.9;
 const ROLL: f64 = 7.3;
 const CLOCK: f64 = 10.;
 const SKYLINE: f64 = 13.4;
-const DUSK: f64 = 16.;
-const ARRIVAL: f64 = 18.5;
+const ARRIVAL: f64 = 16.;
+pub const LENGTH: f64 = ARRIVAL + 3.5;
 pub const WIDE: [f32; 4] = [1., 16., 4., 1.];
 
 #[derive(Default)]
@@ -58,13 +57,12 @@ impl Journey {
         };
         // A short push towards the destination as the other flights clear.
         let focus = ease(3.2, 5.6) - ease(TAKEOFF, ROLL);
-        let arrival = ease(ARRIVAL, 21.4);
-        let twilight = ease(15., 17.) - ease(ARRIVAL, 19.5);
+        let arrival = ease(ARRIVAL, LENGTH - 0.6);
         [
             1. / (1. - 0.53 * focus - 0.14 * arrival),
             16. + focus,
             4. - 1.5 * focus,
-            1. - 0.28 * twilight,
+            1.,
         ]
     }
 }
@@ -94,24 +92,8 @@ fn scene(t: f64) -> Sheet {
         }
     } else if t < SKYLINE {
         sheet = pages::digits(if t < 12. { "2139" } else { "2140" }, "BA 986", "BERLIN");
-    } else if t < DUSK {
-        sheet = pages::picture(0);
     } else if t < ARRIVAL {
-        // The same Fernsehturm silhouette after sunset, with its beacon lit.
-        pages::paint(
-            &mut sheet,
-            &[
-                ".....W.................R........",
-                "..............W.................",
-                "BBBWBBBBBBBBBBBBBBBBBB...BBBBWBB",
-                "BBBBBBBBBBBBBBBBBBBBBB...BBBBBBB",
-                "VVVVVVVVVVVVVVVVVVVVVVV.VVVVVVVV",
-                "VVVVVVVVVVVVVVVVVV..VVV.VVVVV.VV",
-                "RR.RRRRRRRRRRRRRRR..R.....RRR.RR",
-                "..Y.....Y...Y.....Y...Y.Y...Y...",
-            ],
-            0,
-        );
+        sheet = pages::picture(0);
     } else {
         pages::paint(
             &mut sheet,
@@ -144,11 +126,17 @@ mod tests {
     }
 
     #[test]
+    fn sunset_flips_straight_to_the_welcome() {
+        assert_eq!(scene(ARRIVAL - 1. / 60.), pages::picture(0));
+        assert_eq!(scene(ARRIVAL).row(6).trim(), "WELCOME TO BERLIN");
+    }
+
+    #[test]
     fn film_settles_and_pauses() {
         let mut story = Journey::default();
         let mut board = Board::new();
         let mut shown = Sheet::new();
-        for _ in 0..(LENGTH as usize * 60 + 1) {
+        for _ in 0..((LENGTH * 60.).round() as usize + 1) {
             story.advance(1. / 60., &mut board, &mut shown);
         }
         assert!(story.finished() && board.is_still());

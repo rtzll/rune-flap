@@ -2,7 +2,7 @@
 
 **Fallblatt** is a split-flap display you can write on, paint and hear. Built with Rust and [Rune](https://github.com/anomalyco/rune).
 
-[Watch The Journey](assets/journey.mp4) · 22 seconds · Stereo
+[Watch The Journey](assets/journey.mp4) · 19.5 seconds · Stereo
 
 ![London departures on the Fallblatt split-flap display](assets/board.png)
 
