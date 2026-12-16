@@ -61,6 +61,10 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run() {
+    #[cfg(debug_assertions)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--journey-pcm")) {
+        return sound::soundtrack().expect("write stereo soundtrack");
+    }
     let spec = spec();
     let item = |title: &str, keys: &str, action| {
         MenuItem::new(title, action)

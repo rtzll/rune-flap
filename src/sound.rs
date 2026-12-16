@@ -153,6 +153,37 @@ mod browser {
 #[cfg(target_arch = "wasm32")]
 pub use browser::Clatter;
 
+/// Re-run the exact same cue sheet and motors on a virtual clock for FFmpeg.
+/// No microphone, sound device or wall-clock delays enter the recording.
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+pub fn soundtrack() -> std::io::Result<()> {
+    use crate::{
+        board::{Board, Sheet},
+        journey::{Journey, LENGTH},
+    };
+    use std::io::{BufWriter, Write, stdout};
+
+    const FPS: u32 = 60;
+    let mut output = BufWriter::new(stdout().lock());
+    let mut mixer = Mixer::new();
+    let mut journey = Journey::default();
+    let mut board = Board::new();
+    let mut shown = Sheet::new();
+    let mut samples = [0.; (SAMPLE_RATE / FPS * 2) as usize];
+    for _ in 0..(LENGTH as u32 * FPS) {
+        if let Some(hits) = journey.advance(f64::from(1.0 / FPS as f32), &mut board, &mut shown) {
+            for hit in hits {
+                mixer.start(hit);
+            }
+        }
+        mixer.render(&mut samples);
+        for sample in samples {
+            output.write_all(&sample.to_le_bytes())?;
+        }
+    }
+    output.flush()
+}
+
 struct Voice {
     click: usize,
     /// Position in the click; negative while the leaf is still falling.

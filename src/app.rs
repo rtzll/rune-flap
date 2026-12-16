@@ -318,6 +318,7 @@ impl State {
                 self.journey
                     .advance(f64::from(dt), &mut self.board, &mut self.shown)
                 && self.sound_on
+                && !self.cinema
             {
                 self.clatter.play(&hits, clock);
             }
