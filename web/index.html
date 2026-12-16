@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#161716" />
+  <title>Fallblatt — Mechanical split-flap display</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(
+        ellipse at 42% 0%,
+        #393834,
+        #1c1d1b 65%,
+        #131412
+      );
+      color: #edece6;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(94vw, 1440px, calc((100svh - 155px) * 1.962));
+      min-width: min(94vw, 740px);
+      padding: 24px 0;
+    }
+    header,
+    footer,
+    nav,
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 23px;
+      letter-spacing: -0.9px;
+      margin: 0;
+      font-weight: 650;
+      gap: 10px;
+    }
+    svg {
+      width: 26px;
+      height: 29px;
+      fill: #f4c335;
+    }
+    header {
+      margin-bottom: 20px;
+    }
+    footer {
+      margin-top: 22px;
+      font-size: 13px;
+      color: #c3c2b9;
+    }
+    a,
+    button {
+      font: inherit;
+      color: inherit;
+      text-underline-offset: 4px;
+      text-decoration-color: #797973;
+    }
+    button {
+      color: #ecebe2;
+      background: #ffffff09;
+      border: 1px solid #ffffff36;
+      border-radius: 6px;
+      padding: 7px 13px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover,
+    a:hover {
+      color: #f4c335;
+    }
+    figure {
+      margin: 0;
+      aspect-ratio: 1240/632;
+      position: relative;
+      background: #141515;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow:
+        0 2px 3px #000b,
+        0 16px 38px #0007,
+        0 0 0 1px #ffffff18;
+    }
+    canvas,
+    img,
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    figure:fullscreen {
+      display: grid;
+      align-content: center;
+      background: #090909;
+    }
+    figure:fullscreen canvas {
+      width: 100%;
+      height: min(100vh, 50.968vw) !important;
+    }
+    #status {
+      margin: 0;
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #141515;
+      color: #efc340;
+      font: 12px monospace;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    @media (max-width: 680px) {
+      footer {
+        font-size: 12px;
+      }
+      header {
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      footer {
+        margin-top: 16px;
+      }
+      nav {
+        gap: 10px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>
+        <svg viewBox="0 0 28 32" aria-hidden="true">
+          <rect width="28" height="15" rx="3" />
+          <rect y="17" width="28" height="15" rx="3" />
+          <path
+            fill="#191a18"
+            d="M7 5h15v4H12v4h8v2H7zm0 12h13v1H12v9H7z"
+          /></svg
+        >Fallblatt
+      </h1>
+      <nav><button type="button" id="expand">Full screen</button></nav>
+    </header>
+    <figure>
+      <canvas
+        id="display"
+        style="height: 100%"
+        aria-label="Interactive split-flap board"
+      ></canvas>
+      <img
+        hidden
+        id="poster"
+        src="./board.png"
+        alt="Sample airport departures on a mechanical split-flap display"
+      />
+      <p id="status" role="status">Starting the board…</p>
+    </figure>
+    <footer>
+      <span id="hint"
+        >Select a mode on the board. Turn on Sound for the mechanical
+        clicks.</span
+      >
+      <a href="https://github.com/rtzll/rune-flap">View source ↗</a>
+    </footer>
+  </main>
+  <script type="module">
+    const board = document.querySelector("figure");
+    const display = document.querySelector("canvas");
+    const status = document.querySelector("#status");
+    const expand = document.querySelector("#expand");
+    expand.hidden = !document.fullscreenEnabled;
+    expand.onclick = () =>
+      document.fullscreenElement
+        ? document.exitFullscreen()
+        : board.requestFullscreen();
+    document.onfullscreenchange = () => {
+      expand.textContent = document.fullscreenElement
+        ? "Exit full screen"
+        : "Full screen";
+    };
+    function fallback(error) {
+      console.warn(error);
+      display.hidden = status.hidden = true;
+      document.querySelector("#poster").hidden = false;
+      document.querySelector("#hint").textContent =
+        "Preview only. The interactive display needs a WebGPU browser and a secure connection.";
+    }
+    display.addEventListener("runegpufallback", (event) =>
+      fallback(event.detail),
+    );
+    window.addEventListener("runepanic", (event) => fallback(event.detail));
+    try {
+      if (!navigator.gpu || !(await navigator.gpu.requestAdapter()))
+        throw Error("No WebGPU adapter");
+      const { default: init } = await import("./flap.js");
+      await init();
+      status.hidden = true;
+    } catch (error) {
+      fallback(error);
+    }
+  </script>
+</html>

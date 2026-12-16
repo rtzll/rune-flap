@@ -11,6 +11,10 @@ Install Rust 1.99.1 or later and the Xcode Command Line Tools. From this directo
 open target/Fallblatt.app
 ```
 
+## Try it in a browser
+
+The [experimental WebGPU build](docs/development.md#webassembly) runs the same Rust engine and shader. Turn on Sound for the clatter.
+
 ## Explore
 
 - **Departures** shows fictional flights from London and Tokyo and trains from Berlin. Use the left and right arrows to switch. Each timetable starts at 18:42 and runs on a simulated clock.

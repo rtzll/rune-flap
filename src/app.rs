@@ -12,6 +12,15 @@ use crate::editor::Editor;
 use crate::pages;
 use crate::sound::Clatter;
 
+#[cfg(target_arch = "wasm32")]
+fn headless() -> bool {
+    false
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn headless() -> bool {
+    rune::is_headless()
+}
+
 const PICTURE_SECONDS: f64 = 20.0;
 /// The board starts blank, so the first picture can be watched falling into place.
 const START_SECONDS: f64 = 0.4;
@@ -79,7 +88,7 @@ pub struct State {
 
 impl State {
     pub fn new() -> Self {
-        if rune::is_headless() {
+        if headless() {
             Self::sample()
         } else {
             Self::with(Prefs::open("rune-flap"), None)
@@ -101,7 +110,7 @@ impl State {
             board: Board::new(),
             pointer: Live::new([0.5, 0.3]),
             page: prefs.get("page").unwrap_or_default(),
-            sound_on: prefs.get("sound").unwrap_or(true),
+            sound_on: !cfg!(target_arch = "wasm32") && prefs.get("sound").unwrap_or(true),
             editor: Editor::new(prefs.get("text")),
             brush: None,
             clatter: Clatter::new(),
@@ -149,6 +158,9 @@ impl State {
 
     pub fn toggle_sound(&mut self) {
         self.sound_on = !self.sound_on;
+        #[cfg(target_arch = "wasm32")]
+        self.clatter.enable(self.sound_on);
+        #[cfg(not(target_arch = "wasm32"))]
         let _ = self.prefs.set("sound", &self.sound_on);
     }
 

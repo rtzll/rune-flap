@@ -119,7 +119,11 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
 fn lettering(width: f32, height: f32) -> Vec<El> {
     let (w, h) = (width / SHEET_COLUMNS as f32, height / SHEET_ROWS as f32);
     let style = TextStyle::new(h * 0.58, 500.0)
-        .family(Family::Named("Helvetica Neue"))
+        .family(Family::Named(if cfg!(target_arch = "wasm32") {
+            "Inter"
+        } else {
+            "Helvetica Neue"
+        }))
         .lh(h);
     deck::printed()
         .enumerate()
@@ -183,7 +187,11 @@ fn header(state: &State, u: f32, width: f32) -> El {
         .absolute(0.0, 0.0)
         .size(width, HEADER * u)
         // The traffic lights keep their size at every window size.
-        .pl((SIDE * u).max(84.0))
+        .pl(if cfg!(target_arch = "wasm32") {
+            SIDE * u
+        } else {
+            (SIDE * u).max(84.0)
+        })
         .pr(SIDE * u)
         .gap(18.0 * u)
         .items_center()
@@ -192,6 +200,7 @@ fn header(state: &State, u: f32, width: f32) -> El {
     let pages = Page::ALL.map(|page| {
         button(page.name(), u, state.page == page)
             .role("tab")
+            .focus_selected(state.page == page)
             .on_press(move |s: &mut State| s.open(page))
     });
     bar.child(row().gap(6.0 * u).children(pages)).child(

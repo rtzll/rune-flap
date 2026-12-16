@@ -2,7 +2,7 @@
 name = "rune-flap"
 version = "0.1.0"
 license = "MIT"
-description = "A split-flap display for macOS that you can watch, hear and type on, drawn with Rune"
+description = "A split-flap display for macOS and the web that you can watch, hear and type on, drawn with Rune"
 edition = "2024"
 rust-version = "1.99.1"
 publish = false
@@ -19,3 +19,14 @@ debug = 0
 # Text layout and JSON are the only hot CPU paths, and both live in dependencies.
 [profile.dev.package."*"]
 opt-level = 2
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+chrono = { version = "0.4", default-features = false, features = ["wasmbind"] }
+
+[profile.web]
+inherits = "release"
+opt-level = 1

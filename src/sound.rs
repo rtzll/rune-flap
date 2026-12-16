@@ -1,90 +1,157 @@
 //! The clatter. Every leaf that lands starts its own short click, synthesized at launch and placed
 //! left or right of centre by its column.
 
-use std::sync::{Arc, Mutex};
-
-use rune::{AudioOutput, AudioOutputSpec, SampleFormat};
-
 use crate::board::{COLUMNS, Landing};
 
 const SAMPLE_RATE: u32 = 48_000;
 const CLICKS: usize = 12;
 const MAX_VOICES: usize = 400;
-/// Keep the output open this long after the last leaf, so steady ticking doesn't reopen it.
-const LINGER_SECONDS: f64 = 2.5;
+#[cfg(not(target_arch = "wasm32"))]
+mod native {
+    use super::*;
+    use std::sync::{Arc, Mutex};
 
-pub struct Clatter {
-    /// Landings on their way to the audio thread.
-    queue: Arc<Mutex<Vec<Landing>>>,
-    output: Option<AudioOutput>,
-    playing: bool,
-    last_landing: f64,
-}
+    use rune::{AudioOutput, AudioOutputSpec, SampleFormat};
 
-impl Clatter {
-    /// Without a sound device the board is silent.
-    pub fn new() -> Self {
-        Self::with_volume(1.0)
+    /// Keep the output open this long after the last leaf, so steady ticking doesn't reopen it.
+    pub(super) const LINGER_SECONDS: f64 = 2.5;
+
+    pub struct Clatter {
+        /// Landings on their way to the audio thread.
+        pub(super) queue: Arc<Mutex<Vec<Landing>>>,
+        pub(super) output: Option<AudioOutput>,
+        playing: bool,
+        last_landing: f64,
     }
 
-    fn with_volume(volume: f32) -> Self {
-        let queue = Arc::new(Mutex::new(Vec::new()));
-        let inbox = queue.clone();
-        let mixer = Mutex::new(Mixer::new());
-        let spec = AudioOutputSpec::new(SampleFormat::F32, SAMPLE_RATE, 2)
-            .app_name("Fallblatt")
-            .stream_name("Clatter")
-            .volume(volume)
-            .on_render(move |out, _| {
-                let mut mixer = mixer.lock().unwrap_or_else(|e| e.into_inner());
-                if let Ok(mut inbox) = inbox.try_lock() {
-                    inbox.drain(..).for_each(|landing| mixer.start(landing));
+    impl Clatter {
+        /// Without a sound device the board is silent.
+        pub fn new() -> Self {
+            Self::with_volume(1.0)
+        }
+
+        pub(super) fn with_volume(volume: f32) -> Self {
+            let queue = Arc::new(Mutex::new(Vec::new()));
+            let inbox = queue.clone();
+            let mixer = Mutex::new(Mixer::new());
+            let spec = AudioOutputSpec::new(SampleFormat::F32, SAMPLE_RATE, 2)
+                .app_name("Fallblatt")
+                .stream_name("Clatter")
+                .volume(volume)
+                .on_render(move |out, _| {
+                    let mut mixer = mixer.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Ok(mut inbox) = inbox.try_lock() {
+                        inbox.drain(..).for_each(|landing| mixer.start(landing));
+                    }
+                    mixer.render(out);
+                    out.len() / 2
+                });
+            Self {
+                queue,
+                output: AudioOutput::open(spec).ok(),
+                playing: false,
+                last_landing: 0.0,
+            }
+        }
+
+        pub fn play(&mut self, landings: &[Landing], clock: f64) {
+            let Some(output) = &self.output else {
+                return;
+            };
+            if landings.is_empty() {
+                return;
+            }
+            self.last_landing = clock;
+            self.queue
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .extend_from_slice(landings);
+            if !self.playing {
+                output.play();
+                self.playing = true;
+            }
+        }
+
+        /// Closes the output once the board has been quiet for a while. Returns the seconds left.
+        pub fn rest(&mut self, clock: f64) -> Option<f64> {
+            if !self.playing {
+                return None;
+            }
+            let left = self.last_landing + LINGER_SECONDS - clock;
+            if left > 0.0 {
+                return Some(left);
+            }
+            if let Some(output) = &self.output {
+                output.pause();
+            }
+            self.playing = false;
+            None
+        }
+    }
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub use native::Clatter;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+use native::LINGER_SECONDS;
+
+#[cfg(target_arch = "wasm32")]
+mod browser {
+    use super::*;
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen(module = "/web/audio.js")]
+    extern "C" {
+        fn enable(on: bool);
+        fn register(samples: &[f32], rate: u32);
+        fn schedule(events: &[f32]);
+    }
+    pub struct Clatter {
+        mixer: Mixer,
+        registered: bool,
+    }
+    impl Clatter {
+        pub fn new() -> Self {
+            Self {
+                mixer: Mixer::new(),
+                registered: false,
+            }
+        }
+        pub fn enable(&mut self, on: bool) {
+            enable(on);
+            if on && !self.registered {
+                for sample in self.mixer.running.iter().chain(&self.mixer.stopping) {
+                    register(sample, SAMPLE_RATE);
                 }
-                mixer.render(out);
-                out.len() / 2
-            });
-        Self {
-            queue,
-            output: AudioOutput::open(spec).ok(),
-            playing: false,
-            last_landing: 0.0,
+                self.registered = true;
+            }
         }
-    }
-
-    pub fn play(&mut self, landings: &[Landing], clock: f64) {
-        let Some(output) = &self.output else {
-            return;
-        };
-        if landings.is_empty() {
-            return;
+        pub fn rest(&mut self, _: f64) -> Option<f64> {
+            None
         }
-        self.last_landing = clock;
-        self.queue
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .extend_from_slice(landings);
-        if !self.playing {
-            output.play();
-            self.playing = true;
+        pub fn play(&mut self, landings: &[Landing], _: f64) {
+            if landings.is_empty() || !self.registered {
+                return;
+            }
+            for &l in landings {
+                self.mixer.start(l);
+            }
+            let mut events = Vec::with_capacity(self.mixer.voices.len() * 5);
+            for v in self.mixer.voices.drain(..) {
+                let [left, right] = v.gain;
+                let pan = right.atan2(left) * 4. / std::f32::consts::PI - 1.;
+                events.extend([
+                    v.click as f32,
+                    v.pitch,
+                    left.hypot(right),
+                    pan,
+                    -v.at / SAMPLE_RATE as f32,
+                ]);
+            }
+            schedule(&events);
         }
-    }
-
-    /// Closes the output once the board has been quiet for a while. Returns the seconds left.
-    pub fn rest(&mut self, clock: f64) -> Option<f64> {
-        if !self.playing {
-            return None;
-        }
-        let left = self.last_landing + LINGER_SECONDS - clock;
-        if left > 0.0 {
-            return Some(left);
-        }
-        if let Some(output) = &self.output {
-            output.pause();
-        }
-        self.playing = false;
-        None
     }
 }
+#[cfg(target_arch = "wasm32")]
+pub use browser::Clatter;
 
 struct Voice {
     click: usize,
@@ -134,6 +201,7 @@ impl Mixer {
     }
 
     /// Adds all voices up into interleaved stereo.
+    #[cfg(not(target_arch = "wasm32"))]
     fn render(&mut self, out: &mut [f32]) {
         out.fill(0.0);
         let (running, stopping) = (&self.running, &self.stopping);
@@ -220,7 +288,7 @@ impl Random {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
 

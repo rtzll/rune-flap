@@ -42,7 +42,7 @@ struct Module {
     sweep: f32,
 }
 
-fn module(id: vec2<f32>) -> Module {
+fn read_module(id: vec2<f32>) -> Module {
     let size = vec2<f32>(64.0, 8.0);
     let a = round(rune_tex0_srgb((vec2<f32>(id.x * 2.0, id.y) + 0.5) / size) * 255.0);
     let b = rune_tex0_srgb((vec2<f32>(id.x * 2.0 + 1.0, id.y) + 0.5) / size);
@@ -160,7 +160,7 @@ fn moving(id: vec2<f32>, s: vec2<f32>, eye: vec3<f32>, grain: f32) -> vec4<f32> 
     if (any(id < vec2<f32>(0.0)) || any(id >= grid())) {
         return vec4<f32>(0.0);
     }
-    let m = module(id);
+    let m = read_module(id);
     if (!in_air(m)) {
         return vec4<f32>(0.0);
     }
@@ -209,7 +209,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         let eye_at = (size * 0.5 - origin() - (id + 0.5) * pitch()) * vec2<f32>(1.0, -1.0);
         let eye = vec3<f32>(eye_at, 1750.0 * u);
         let view = normalize(eye - vec3<f32>(s, 0.0));
-        let m = module(id);
+        let m = read_module(id);
 
         // Cast frame with one opening per module.
         let opening = box_distance(s, half + vec2<f32>(0.9, 1.5) * u, 3.2 * u);

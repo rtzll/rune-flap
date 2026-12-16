@@ -36,3 +36,18 @@ One additional test opens the sound output muted. Run it with `cargo test --lock
 - [flaps.wgsl](../src/flaps.wgsl) draws the board from that texture. [view.rs](../src/view.rs) adds the lettering and buttons.
 - [sound.rs](../src/sound.rs) makes the clatter.
 - [departures.rs](../src/departures.rs) cycles through fictional schedules.
+
+## WebAssembly
+
+Use the same pinned Rune revision as the native app. Install Python 3 and the CLI version from the project lockfile.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked --root target/tools
+./scripts/web.sh
+python3 -m http.server 4187 --bind 127.0.0.1 --directory target/site
+```
+
+Open [localhost](http://127.0.0.1:4187). Serve the complete output directory, including the snippets and fonts, over localhost or HTTPS with the WebAssembly MIME type and compression. The experimental browser target requires WebGPU for the custom shader. The site shows a preview on unsupported devices. For a small screen, use landscape orientation.
+
+Rust owns the board, view, input, click synthesis and timing. The page mounts a Rune canvas. A Web Audio adapter schedules the generated click bank after the first Sound or Play gesture. The browser starts muted on every load. Preferences stay in local storage.
