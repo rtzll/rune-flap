@@ -1,43 +1,65 @@
 # rune-flap
 
-**Fallblatt** is a split-flap display you can write on, paint and hear. Built with Rust and [Rune](https://github.com/anomalyco/rune).
+**Fallblatt** is a split-flap board with 256 mechanical cells. Type a message, paint a skyline or turn the same eight rows into a drum machine. Built in Rust with [Rune](https://github.com/anomalyco/rune) for macOS and the browser.
 
-[Watch The Journey](assets/journey.mp4) · 19.5 seconds · Stereo
+[![The London departures board clears around Berlin. The letters give way to a white plane that flies off the board.](assets/demo/hero.gif)](https://flap.christianrotzoll.com/journey.mp4)
 
-![London departures on the Fallblatt split-flap display](assets/board.png)
+[Try the board](https://flap.christianrotzoll.com/) · [Watch The Journey with sound](https://flap.christianrotzoll.com/journey.mp4) · [Build on macOS](#build-on-macos) · [Development](docs/development.md)
+
+Turn on **Sound** and choose **Demo** to follow flight BA 986 from London to Berlin in 19.5 seconds. Press **Space** to pause or resume. The browser starts muted and offers the film if WebGPU is unavailable.
 
 ## Build on macOS
 
-Install Rust 1.99.1 or later and the Xcode Command Line Tools. From this directory run
+You’ll need Rust 1.99.1 or later and the Xcode Command Line Tools. From the project directory, build and open the locally signed app.
 
 ```sh
 ./scripts/bundle.sh
 open target/Fallblatt.app
 ```
 
-## Try it in a browser
+Use **⌘1** through **⌘7** to switch modes and **⌘T** to toggle sound. Fallblatt remembers your last mode, departure board and artwork locally.
 
-The [experimental WebGPU build](docs/development.md#webassembly) runs the same Rust engine and shader. Turn on Sound for the clatter.
+## Play with the board
 
-## Explore
+### Write a sign
 
-- **Departures** shows fictional flights from London and Tokyo and trains from Berlin. Use the left and right arrows to switch. Each timetable starts at 18:42 and runs on a simulated clock.
-- **Clock** shows local time or six world cities in giant digits. Choose Countdown for a timer from 1 to 99 minutes.
-- **Playground** lets you type, paste or drag a brush across the board. Escape puts the brush down. Use ⌘E to center and ⌘K to clear.
-- **Gallery** rotates through seven pieces of pixel art. Select a thumbnail or use the arrow keys. Click Slideshow to pause.
-- **Weather** shows fictional weather postcards. Switch cities with the arrows and choose Celsius or Fahrenheit.
-- **Music** turns the columns into 32 sixteenth notes. Click or drag to add beats, start on a lit pad to erase, and press Play or Space. Each row has a different pitch. The arrows adjust tempo in steps of 5 BPM.
-- **Demo** follows flight BA 986 from London to Berlin. Press Space to pause or resume. Replay starts again from a blank board.
+Open **Playground** and start typing, or paste a few lines to center them. Pick a color and drag across the flaps to paint. Press **Escape** to put the brush down.
 
-Switch pages on macOS with ⌘1 through ⌘7. Toggle sound with ⌘T. The app remembers your page, departure board and artwork locally. All examples run offline.
+![Letters spin into place to spell MEET ME IN BERLIN. A brush paints a yellow stripe underneath.](assets/demo/playground.gif)
 
-## How it works
+Each drum turns forward. Going from A to B takes one click. Going back to A takes 65. On Mac, **⌘E** centers your message and **⌘K** clears the board.
 
-The 256 modules each carry a deck of 66 flaps. They only travel forwards. Going from A to B takes one click, going back takes 65. Digit counters can roll directly from nine to zero.
+### Paint with moving pixels
 
-A single WGSL shader intersects the viewing ray with the turning flap. Shadows, perspective and motion blur follow its angle. Move the pointer to shift the lamp. The stereo mixer groups close impacts into one softer click and adds a low knock when a module stops. Music keeps every note.
+In **Gallery**, pick a thumbnail or use the arrow keys to browse seven pictures. Watch which parts of the sky stay still as Berlin turns into Mount Fuji.
 
-See the [development guide](docs/development.md) for tests and headless rendering.
+![The Berlin TV tower at sunset flips into a snow-capped Mount Fuji above blue water.](assets/demo/gallery.gif)
+
+Only cells whose targets change need to move. The others keep their current flaps. **Slideshow** advances every 20 seconds.
+
+### Draw a beat
+
+Open **Music** and press **Play** or **Space**. Each column lasts a sixteenth note. Each row plays a different pitch of the same mechanical click.
+
+![An amber playhead sweeps across a pattern of colored flaps in the 32-step sequencer.](assets/demo/music.gif)
+
+Drag from a blank cell to add beats or from a lit cell to erase them. Use the arrow keys to change the tempo in steps of 5 BPM. **Preset** brings back the original pattern.
+
+### Watch a minute turn
+
+**Clock** shows local time or six world cities. The large digits use two-sided drums so they can change in a single flip. Choose **Countdown** for a timer from 1 to 99 minutes.
+
+![The clock rolls from 10:14 to 10:15 as the seconds reach zero. Only the changing pixels flip.](assets/demo/clock.gif)
+
+**Departures** cycles through sample flights from London and Tokyo and trains from Berlin. **Weather** shows illustrated forecasts in Celsius or Fahrenheit. Both use fictional data and work offline.
+
+## How the flaps move
+
+The [board](src/board.rs) tracks each flap’s angle, speed and bounce. A single [WGSL shader](src/flaps.wgsl) draws both sides of the falling leaf, its shadow and the lettering underneath. Move the pointer to shift the light.
+
+The [stereo mixer](src/sound.rs) places each click by column. When hundreds of flaps turn together, nearby impacts share a softer click. Music keeps every note.
+
+The browser runs the same Rust code and shader through WebAssembly and WebGPU. The [development guide](docs/development.md) covers the web build, tests and how to record the film and previews.
 
 ## License
 

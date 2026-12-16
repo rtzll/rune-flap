@@ -20,6 +20,10 @@ Run `./scripts/journey.sh` on a Mac with Metal and FFmpeg. It renders a 1920 × 
 
 The Demo tab and the headless film share [the same timeline](../src/journey.rs). The `journey` scene includes the controls. The `film` scene hides them for recording. The debug binary's `--journey-pcm` option replays the motors at 60 Hz and writes 48 kHz stereo float samples to standard output. The script combines these clicks and the silent video with FFmpeg.
 
+## README previews
+
+Run `./scripts/preview-gifs.sh` with FFmpeg and Metal to regenerate the five loops in `assets/demo/`. The opening clip comes from `assets/journey.mp4`. The others use Rune’s virtual clock and scripted input. If the film changed, run `./scripts/journey.sh` first.
+
 ## Checks
 
 ```sh
