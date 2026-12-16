@@ -9,10 +9,16 @@ Debug builds can draw to a file. They use a fixed start time and temporary prefe
 ```sh
 cargo run --locked -- --snap target/board.png --at 3.1 --scale 2
 cargo run --locked -- --scene clock --snap target/clock.png --at 7
-cargo run --locked -- --script scripts/text.json --video target/text.mp4 --duration 13
+cargo run --locked -- --scene text --script scripts/text.json --video target/text.mp4 --duration 13
 ```
 
-The scenes are `clock`, `text` and `gallery`. Video needs FFmpeg. Add `--help` to see every option.
+The default scene shows departures. Other scenes include `clock`, `text`, `gallery`, `weather`, `music`, `journey` and `film`. Video needs FFmpeg. Add `--help` to see every option.
+
+## The Journey
+
+Run `./scripts/journey.sh` on a Mac with Metal and FFmpeg. It renders a 1920 × 848 master at 60 fps to `target/film/journey.mp4` and refreshes the 30 fps web copy in `assets/journey.mp4`. Rebuild the site after changing the film.
+
+The Demo tab and the headless film share [the same timeline](../src/journey.rs). The `journey` scene includes the controls. The `film` scene hides them for recording. The debug binary's `--journey-pcm` option replays the motors at 60 Hz and writes 48 kHz stereo float samples to standard output. The script combines these clicks and the silent video with FFmpeg.
 
 ## Checks
 
@@ -48,6 +54,6 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked --root target/tools
 python3 -m http.server 4187 --bind 127.0.0.1 --directory target/site
 ```
 
-Open [localhost](http://127.0.0.1:4187). Serve the complete output directory, including the snippets and fonts, over localhost or HTTPS with the WebAssembly MIME type and compression. The experimental browser target requires WebGPU for the custom shader. The site shows a preview on unsupported devices. For a small screen, use landscape orientation.
+Open [localhost](http://127.0.0.1:4187). Serve the complete output directory, including the snippets and fonts, over localhost or HTTPS with the WebAssembly MIME type and compression. The experimental browser target requires WebGPU for the custom shader. The site offers the film on unsupported devices. The interactive module is about 28 MB before compression. For a small screen, use landscape orientation.
 
 Rust owns the board, view, input, click synthesis and timing. The page mounts a Rune canvas. A Web Audio adapter schedules the generated click bank after the first Sound or Play gesture. The browser starts muted on every load. Preferences stay in local storage.

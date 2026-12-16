@@ -2,6 +2,10 @@
 
 **Fallblatt** is a split-flap display you can write on, paint and hear. Built with Rust and [Rune](https://github.com/anomalyco/rune).
 
+[Watch The Journey](assets/journey.mp4) · 44 seconds · Stereo
+
+![London departures on the Fallblatt split-flap display](assets/board.png)
+
 ## Build on macOS
 
 Install Rust 1.99.1 or later and the Xcode Command Line Tools. From this directory run
@@ -23,8 +27,9 @@ The [experimental WebGPU build](docs/development.md#webassembly) runs the same R
 - **Gallery** rotates through seven pieces of pixel art. Select a thumbnail or use the arrow keys. Click Slideshow to pause.
 - **Weather** shows fictional weather postcards. Switch cities with the arrows and choose Celsius or Fahrenheit.
 - **Music** turns the columns into 32 sixteenth notes. Click or drag to add beats, start on a lit pad to erase, and press Play or Space. Each row has a different pitch. The arrows adjust tempo in steps of 5 BPM.
+- **Demo** follows flight JL 044 from London to Tokyo. Press Space to pause or resume. Replay starts again from a blank board.
 
-Switch pages with ⌘1 through ⌘6. Toggle sound with ⌘T. The app remembers your page, departure board and artwork locally. All examples run offline.
+Switch pages on macOS with ⌘1 through ⌘7. Toggle sound with ⌘T. The app remembers your page, departure board and artwork locally. All examples run offline.
 
 ## How it works
 
