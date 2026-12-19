@@ -72,20 +72,20 @@ The Worker uses these settings in Cloudflare.
 | --- | --- |
 | Root directory | `/` |
 | Build command | `./scripts/build-cloudflare.sh` |
-| Deploy command | `npx --yes wrangler@4.168.0 deploy` |
+| Deploy command | `npm run deploy` |
 
-The [Linux build script](../scripts/build-cloudflare.sh) installs Rust and a checksum-verified wasm-bindgen CLI before calling the local web build. When updating wasm-bindgen in `Cargo.lock`, also update the CLI version and release checksum in the script. The [Workers Static Assets configuration](../wrangler.jsonc) publishes only `target/site`. Regenerate and commit `assets/journey.mp4` locally when the film changes.
+The [Linux build script](../scripts/build-cloudflare.sh) installs Rust and a checksum-verified wasm-bindgen CLI before calling the local web build. When updating wasm-bindgen in `Cargo.lock`, also update the CLI version and release checksum in the script. The [Workers Static Assets configuration](../cloudflare.config.ts) publishes only `target/site`. Regenerate and commit `assets/journey.mp4` locally when the film changes.
 
 ### Manual deployment
 
-Install Wrangler once with `npm install --prefix target/deploy-tools --no-save wrangler@4.168.0`. Use `target/deploy-tools/node_modules/.bin/wrangler whoami` to check the account.
-
-For the first release, copy `wrangler.jsonc` to `wrangler.local.jsonc`. Set the Worker name and add a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) to the private copy. Keep the local file in sync when changing the shared settings. Git ignores the local file.
+Use the Node.js version in `.node-version`. Sign in with the Cloudflare CLI, build the site and check the deployment before publishing to [flap.christianrotzoll.com](https://flap.christianrotzoll.com/).
 
 ```sh
-./scripts/web.sh
-target/deploy-tools/node_modules/.bin/wrangler deploy --config wrangler.local.jsonc --dry-run
-target/deploy-tools/node_modules/.bin/wrangler deploy --config wrangler.local.jsonc --strict
+npm ci
+npm exec -- cf auth login
+npm run build
+npm run deploy -- --dry-run
+npm run deploy
 ```
 
 Open the deployed URL over HTTPS. Check that the board flips, the Demo tab starts the Berlin flight and Watch film opens the video.
