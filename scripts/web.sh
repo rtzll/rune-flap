@@ -20,6 +20,6 @@ cp web/index.html assets/board.png assets/social.jpg assets/journey.mp4 "$out/"
 fonts=$(cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown | python3 -c '
 import json,sys,pathlib
 print(next(pathlib.Path(p["manifest_path"]).parent / "assets"
-           for p in json.load(sys.stdin)["packages"] if p["name"]=="rune-text"))')
+           for p in json.load(sys.stdin)["packages"] if p["name"]=="rune-text-fonts"))')
 cp "$fonts"/web/Inter-*.ttf "$fonts"/*-LICENSE.txt "$out/"
 echo "Serve $out on localhost or HTTPS"

@@ -59,6 +59,30 @@ impl Page {
             Self::Journey => "Demo",
         }
     }
+
+    fn stored(self) -> &'static str {
+        match self {
+            Self::Trains => "Trains",
+            Self::Clock => "Clock",
+            Self::Text => "Text",
+            Self::Pictures => "Pictures",
+            Self::Weather => "Weather",
+            Self::Music => "Music",
+            Self::Journey => "Journey",
+        }
+    }
+
+    fn from_stored(value: Option<&str>) -> Self {
+        match value {
+            Some("Clock") => Self::Clock,
+            Some("Text") => Self::Text,
+            Some("Pictures") => Self::Pictures,
+            Some("Weather") => Self::Weather,
+            Some("Music") => Self::Music,
+            Some("Journey") => Self::Journey,
+            _ => Self::Trains,
+        }
+    }
 }
 
 pub struct State {
@@ -119,7 +143,7 @@ impl State {
             journey: Default::default(),
             camera: Live::new(crate::journey::WIDE),
             pointer: Live::new([0.5, 0.3]),
-            page: prefs.get("page").unwrap_or_default(),
+            page: Page::from_stored(prefs.get::<String>("page").as_deref()),
             sound_on: !cfg!(target_arch = "wasm32") && prefs.get("sound").unwrap_or(true),
             editor: Editor::new(prefs.get("text")),
             brush: None,
@@ -170,7 +194,7 @@ impl State {
         if page == Page::Text {
             self.editor.refresh();
         }
-        let _ = self.prefs.set("page", &page);
+        let _ = self.prefs.set("page", page.stored());
     }
 
     pub fn toggle_sound(&mut self) {
