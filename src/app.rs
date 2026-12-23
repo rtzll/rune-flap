@@ -3,7 +3,6 @@ use std::time::Duration;
 
 use chrono::{DateTime, Local, TimeZone};
 use rune::{Key, KeyEvent, Live, Tx, prefs::Prefs};
-use serde::{Deserialize, Serialize};
 
 use crate::board::{Board, Sheet};
 use crate::deck::Leaf;
@@ -25,7 +24,7 @@ const PICTURE_SECONDS: f64 = 20.0;
 /// The board starts blank, so the first picture can be watched falling into place.
 const START_SECONDS: f64 = 0.4;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Page {
     #[default]
     Trains,
@@ -60,6 +59,7 @@ impl Page {
         }
     }
 
+    // Keep the original Serde variant names even when a tab's label changes.
     fn stored(self) -> &'static str {
         match self {
             Self::Trains => "Trains",
@@ -72,16 +72,12 @@ impl Page {
         }
     }
 
-    fn from_stored(value: Option<&str>) -> Self {
-        match value {
-            Some("Clock") => Self::Clock,
-            Some("Text") => Self::Text,
-            Some("Pictures") => Self::Pictures,
-            Some("Weather") => Self::Weather,
-            Some("Music") => Self::Music,
-            Some("Journey") => Self::Journey,
-            _ => Self::Trains,
-        }
+    fn restore(prefs: &Prefs) -> Self {
+        let value = prefs.get::<String>("page");
+        Self::ALL
+            .into_iter()
+            .find(|page| Some(page.stored()) == value.as_deref())
+            .unwrap_or_default()
     }
 }
 
@@ -143,7 +139,7 @@ impl State {
             journey: Default::default(),
             camera: Live::new(crate::journey::WIDE),
             pointer: Live::new([0.5, 0.3]),
-            page: Page::from_stored(prefs.get::<String>("page").as_deref()),
+            page: Page::restore(&prefs),
             sound_on: !cfg!(target_arch = "wasm32") && prefs.get("sound").unwrap_or(true),
             editor: Editor::new(prefs.get("text")),
             brush: None,
@@ -445,6 +441,27 @@ mod tests {
     fn press(state: &mut State, key: Key) -> bool {
         let mods = Default::default();
         state.key(&KeyEvent { key, mods })
+    }
+
+    #[test]
+    fn page_preferences_stay_compatible_with_older_boards() {
+        let mut state = State::sample();
+        assert_eq!(state.page, Page::Trains);
+        for page in Page::ALL {
+            state.open(page);
+            assert_eq!(Page::restore(&state.prefs), page);
+        }
+        for (saved, page) in [
+            ("Pictures", Page::Pictures),
+            ("Text", Page::Text),
+            ("Journey", Page::Journey),
+            ("unknown", Page::Trains),
+        ] {
+            state.prefs.set("page", saved).unwrap();
+            assert_eq!(Page::restore(&state.prefs), page);
+        }
+        state.prefs.set("page", &3).unwrap();
+        assert_eq!(Page::restore(&state.prefs), Page::Trains);
     }
 
     #[test]

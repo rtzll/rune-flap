@@ -8,9 +8,8 @@ rust-version = "1.99.1"
 publish = false
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "be20cf71678a4cc1f1707ab4b9d2d27d3c920249" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "080b6271e3f0d3e15b2d7c0a718265217a6a8084" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-serde = { version = "1", features = ["derive"] }
 chrono-tz = { version = "0.10", default-features = false }
 
 [profile.dev]
